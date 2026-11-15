@@ -1,0 +1,139 @@
+{
+  "environment": {
+    "visibility": "visible",
+    "raf": "raf",
+    "io": true,
+    "dpr": 1.5,
+    "viewport": [
+      1440,
+      900
+    ]
+  },
+  "openScreenShot": "01-open-screen.png",
+  "importShot": "02-imported-info.png",
+  "viewer": {
+    "status": "PDF.js 4.10.38 pages: 20 open: 510 ms geometry: 51 ms last page: 35 ms",
+    "pageCanvases": [
+      {
+        "w": 1891,
+        "h": 2676,
+        "css": "1261px"
+      },
+      {
+        "w": 1891,
+        "h": 2676,
+        "css": "1261px"
+      },
+      {
+        "w": 1891,
+        "h": 2676,
+        "css": "1261px"
+      }
+    ],
+    "scrollHeight": 35987,
+    "mountedSlots": 3
+  },
+  "viewerShot": "03-viewer-painted.png",
+  "thumbsRealIO": {
+    "mounted": 20,
+    "states": {
+      "ready": 20
+    },
+    "readyPages": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20"
+    ],
+    "railWidth": 172
+  },
+  "thumbsShot": "04-thumbnails-rail.png",
+  "thumbsAfterRailScroll": {
+    "ready": 20,
+    "first": 1,
+    "last": 20
+  },
+  "jump500": {
+    "scrollTop": 857872,
+    "activePage": "478",
+    "slots": [
+      "476",
+      "477",
+      "478",
+      "479",
+      "480"
+    ],
+    "paintedAfterMs": 195
+  },
+  "jump500Shot": "05-page-500.png",
+  "frameProbe": {
+    "frames": 122,
+    "medianMs": 16.7,
+    "p95Ms": 16.8,
+    "worstMs": 83.30000000000018,
+    "over32ms": 1,
+    "mountedSlots": 5
+  },
+  "search": {
+    "focused": true,
+    "marks": 0,
+    "status": "Search | Search | No matches in this document. | PDF.js 4.10.38\npages: 20\nopen: 491 ms\ngeometry: cached\nlast page: 45 ms"
+  },
+  "searchShot": "06-search-marks.png",
+  "fullscreen": {
+    "button": "Present",
+    "element": "ws",
+    "error": null,
+    "viewport": [
+      1440,
+      900
+    ],
+    "afterExit": "still-fullscreen"
+  },
+  "fullscreenShot": "07-fullscreen.png",
+  "landscape": {
+    "dir": "ltr",
+    "scrollW": 1024,
+    "innerW": 1024,
+    "offenders": [],
+    "touchTargets": [
+      "110x52",
+      "105x52",
+      "52x52",
+      "52x52",
+      "52x52",
+      "52x52",
+      "52x52",
+      "52x52",
+      "95x52",
+      "90x52"
+    ],
+    "mountedSlots": 3
+  },
+  "landscapeShot": "08-landscape-touch.png",
+  "englishSwitched": "ltr / en",
+  "englishShot": "09-settings-english.png",
+  "consoleErrors": [],
+  "exceptions": [
+    "Error: Worker was destroyed\n    at terminateEarly (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16265:40)\n    at http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16292:11\n    at MessageHandler.onMessage_fn (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:9765:3)",
+    "Error: Worker was destroyed\n    at terminateEarly (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16265:40)\n    at http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16292:11\n    at MessageHandler.onMessage_fn (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:9765:3)",
+    "Error: Worker was destroyed\n    at terminateEarly (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16265:40)\n    at http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16292:11\n    at MessageHandler.onMessage_fn (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:9765:3)",
+    "Error: Worker was destroyed\n    at terminateEarly (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16265:40)\n    at http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:16292:11\n    at MessageHandler.onMessage_fn (http://localhost:5199/node_modules/.vite/deps/pdfjs-dist_legacy_build_pdf__mjs.js?v=ee0e7214:9765:3)"
+  ]
+}

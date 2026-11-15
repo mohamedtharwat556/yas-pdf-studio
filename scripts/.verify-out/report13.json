@@ -1,0 +1,74 @@
+{
+  "rail": {
+    "railBox": [
+      172,
+      657
+    ],
+    "railScrollHeight": 18908,
+    "items": 100,
+    "ready": 4,
+    "withInk": 4,
+    "first": [
+      {
+        "page": "1",
+        "cssHeight": 181,
+        "cssWidth": 139,
+        "state": "ready",
+        "backing": [
+          128,
+          181
+        ],
+        "styleBox": [
+          "128px",
+          "181.136px"
+        ],
+        "inkPercent": 7.2
+      },
+      {
+        "page": "2",
+        "cssHeight": 181,
+        "cssWidth": 139,
+        "state": "ready",
+        "backing": [
+          128,
+          181
+        ],
+        "styleBox": [
+          "128px",
+          "181.136px"
+        ],
+        "inkPercent": 7.33
+      },
+      {
+        "page": "3",
+        "cssHeight": 181,
+        "cssWidth": 139,
+        "state": "ready",
+        "backing": [
+          128,
+          181
+        ],
+        "styleBox": [
+          "128px",
+          "181.136px"
+        ],
+        "inkPercent": 7.17
+      },
+      {
+        "page": "4",
+        "cssHeight": 181,
+        "cssWidth": 139,
+        "state": "ready",
+        "backing": [
+          128,
+          181
+        ],
+        "styleBox": [
+          "128px",
+          "181.136px"
+        ],
+        "inkPercent": 7.16
+      }
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// The PDF.js worker is emitted as an .mjs asset and the base-14 font programs are copied into
+// public/pdfjs: both must be precached, otherwise a board with no network gets a shell but blank pages.
+const shellAssets = '**/*.{js,mjs,css,html,svg,png,ico,webmanifest,pfb,ttf}';
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: false,
+      includeAssets: ['favicon.svg', 'icons/icon.svg'],
+      manifest: {
+        id: '/',
+        name: 'YAS PDF Studio',
+        short_name: 'YAS PDF',
+        description:
+          'Offline-first interactive PDF teaching studio for smart boards, interactive displays, tablets and Windows computers.',
+        lang: 'en',
+        dir: 'ltr',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        display_override: ['fullscreen', 'standalone'],
+        orientation: 'any',
+        background_color: '#f4f6f9',
+        theme_color: '#0f4c81',
+        categories: ['education', 'productivity'],
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+        ],
+      },
+      // The key is lowercase `workbox`: vite-plugin-pwa 0.21 never reads a capitalised `Workbox`,
+      // and the default glob patterns silently drop the .mjs worker and the .pfb/.ttf font packs.
+      workbox: {
+        globPatterns: [shellAssets],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/icons\//],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        // No runtime caching of user PDFs: documents live in IndexedDB, never in the HTTP cache.
+        runtimeCaching: [],
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+  define: {
+    __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '0.1.0'),
+  },
+  build: {
+    // PDF.js 4.x ships class static blocks, BigInt and optional chaining; es2020 lets esbuild lower
+    // the syntax for older board WebViews without choking on BigInt literals.
+    target: 'es2020',
+    cssTarget: 'chrome108',
+    sourcemap: false,
+    chunkSizeWarningLimit: 1024,
+    reportCompressedSize: false,
+  },
+});

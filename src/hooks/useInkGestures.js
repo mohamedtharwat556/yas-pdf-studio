@@ -1,0 +1,618 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  appendPoint,
+  clampToPage,
+  constrainShape,
+  distance,
+  distanceToSegment,
+  hitTest,
+  rectFromPoints,
+  resizeItem,
+  simplify,
+  translateItem,
+} from '../engines/drawing';
+import { PRESENTATION_TOOLS, createItem, findItem, isTwoPointTool } from '../engines/annotation';
+import {
+  SNAP_RADIUS_PX,
+  angleBisector,
+  bisectorFromPoints,
+  magnetPoint,
+  midpointTick,
+  nearestSegment,
+  parallelThrough,
+  perpendicularFromPoint,
+  perpendicularThrough,
+  snapDirection,
+  snapPolygonCorner,
+} from '../engines/geometry';
+import { AID_TOOLS, HANDLE_PX, MIN_SHAPE_PX, MOVE_PX, handleAt, oppositeCorner, padFor, selectionBox } from '../engines/annotation/inkLayout';
+import { toSourcePoint, toVisualPoint } from '../engines/pages';
+
+const NOTICE_MS = 2000;
+
+// The pointer state machine. It owns the whole life of a gesture — what the finger started, what the page
+// answers with, and what gets written when it ends — and nothing about how any of it looks. Painters read
+// the items; this reads the pointer.
+//
+// Two rules hold the whole thing together, and both are about ownership:
+//   • one sheet, one pointer — a second finger may not take a stroke away from the hand that began it;
+//   • one teardown — a gesture ends the same way whether it landed, was cancelled, or had its capture
+//     stolen, so a half-drawn stroke can never be left standing.
+//
+// Everything that needs the document (the page geometry, the snap candidates, the tool style) is handed in
+// already computed: the machine decides *when* to consult them, the caller decides *what* they are.
+export default function useInkGestures({
+  svgRef,
+  pageNumber,
+  metric,
+  rotation = 0,
+  scale,
+  viewWidth,
+  viewHeight,
+  unit,
+  items,
+  tool,
+  styleFor,
+  sides,
+  snapOn,
+  activeGrid,
+  candidates,
+  referenceLines,
+  referenceAngles,
+  ink,
+  draw,
+  labels,
+  openEditor,
+  editing,
+  acceptEditor,
+}) {
+  const gestureRef = useRef(null);
+  const gesturePointerRef = useRef(null);
+  const draftRef = useRef(null);
+  const frameRef = useRef(0);
+  const partialRef = useRef(null);
+  const noticeTimerRef = useRef(0);
+  const [draft, setDraft] = useState(null);
+  const [partial, setPartial] = useState(null);
+  const [notice, setNotice] = useState(null);
+
+  const selected = tool === 'select' && draw.selectedId ? findItem(items, draw.selectedId) : null;
+
+  const publish = useCallback((next) => {
+    draftRef.current = next;
+    // Pointer events arrive faster than the screen refreshes, especially from a pen, so the preview is
+    // painted once per frame instead of once per sample.
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      setDraft(draftRef.current);
+    });
+  }, []);
+
+  const dropDraft = useCallback(() => {
+    if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+    draftRef.current = null;
+    setDraft(null);
+  }, []);
+
+  useEffect(() => () => dropDraft(), [dropDraft]);
+
+  useEffect(() => () => window.clearTimeout(noticeTimerRef.current), []);
+
+  const clearPartial = useCallback(() => {
+    partialRef.current = null;
+    setPartial(null);
+  }, []);
+
+  // An angle or a bisector is built from taps that outlive one gesture, so changing the tool — or
+  // pressing Escape mid-construction — has to throw the half-built shape away.
+  useEffect(() => {
+    clearPartial();
+  }, [tool, pageNumber, clearPartial]);
+
+  useEffect(() => {
+    if (!partial) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      clearPartial();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [partial, clearPartial]);
+
+  const showNotice = useCallback(
+    (text, point) => {
+      // The bubble is an HTML element sitting over the sheet, so the point it is pinned to has to be
+      // carried out of the page frame and into the frame the reader is looking at.
+      const at = toVisualPoint(point, { width: metric?.width, height: metric?.height, rotation });
+      setNotice({ text, left: at.x * scale, top: at.y * scale });
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = window.setTimeout(() => setNotice(null), NOTICE_MS);
+    },
+    [metric, rotation, scale]
+  );
+
+  // The pointer arrives in the frame on screen — turned by the sheet — and every stroke is written in the
+  // page's own frame, so each sample is carried back through the same turn before the machine sees it.
+  const toUser = useCallback(
+    (event) => {
+      const svg = svgRef.current;
+      if (!svg || !(viewWidth > 0) || !(viewHeight > 0)) return null;
+      const rect = svg.getBoundingClientRect();
+      if (!(rect.width > 1) || !(rect.height > 1)) return null;
+      const visual = {
+        x: ((event.clientX - rect.left) / rect.width) * viewWidth,
+        y: ((event.clientY - rect.top) / rect.height) * viewHeight,
+      };
+      return toSourcePoint(visual, { width: metric?.width, height: metric?.height, rotation });
+    },
+    [svgRef, viewWidth, viewHeight, metric, rotation]
+  );
+
+  const clampPoint = useCallback((point) => clampToPage(point, metric, unit(24)), [metric, unit]);
+
+  // One decision for every geometry gesture: what the finger said, and what the page will answer with.
+  const catchPoint = useCallback(
+    (point, touch) => {
+      const clamped = clampPoint(point);
+      if (!snapOn) return { point: clamped, snap: null };
+      const caught = magnetPoint(clamped, {
+        candidates,
+        radius: unit(SNAP_RADIUS_PX * (touch ? 1.7 : 1)),
+        grid: activeGrid,
+      });
+      return { ...caught, point: clampPoint(caught.point) };
+    },
+    [activeGrid, candidates, clampPoint, snapOn, unit]
+  );
+
+  const pickTop = useCallback(
+    (point, reach) => {
+      // Ink drawn later lies on top, so the search runs backwards and the first hit is the one the
+      // reader sees under the finger.
+      for (let index = items.length - 1; index >= 0; index -= 1) {
+        if (hitTest(items[index], point, reach)) return items[index];
+      }
+      return null;
+    },
+    [items]
+  );
+
+  const addInk = useCallback(
+    (item) => {
+      if (!item) return;
+      ink.updatePage(pageNumber, (list) => [...list, item], { kind: 'add' });
+    },
+    [ink, pageNumber]
+  );
+
+  const eraseAt = useCallback(
+    (point, reach, gesture) => {
+      const hit = pickTop(point, reach);
+      if (!hit) return;
+      // The stroke disappears under the finger as it passes, but the whole drag is one undo step:
+      // `amend` keeps rewriting the entry this gesture opened instead of stacking one per sample.
+      ink.updatePage(pageNumber, (list) => (list.some((item) => item.id === hit.id) ? list.filter((item) => item.id !== hit.id) : list), {
+        kind: 'erase',
+        before: gesture.before,
+        amend: true,
+      });
+      if (draw.selectedId === hit.id) draw.clearSelection();
+    },
+    [draw, ink, pageNumber, pickTop]
+  );
+
+  const resizeTarget = useCallback(
+    (gesture, point) => {
+      const fixed = oppositeCorner(gesture.handle, gesture.from);
+      const box = rectFromPoints(fixed, clampPoint(point));
+      const min = unit(MIN_SHAPE_PX * 2);
+      if (box.width < min) {
+        if (gesture.handle === 'nw' || gesture.handle === 'sw') box.x = fixed.x - min;
+        box.width = min;
+      }
+      if (box.height < min) {
+        if (gesture.handle === 'nw' || gesture.handle === 'ne') box.y = fixed.y - min;
+        box.height = min;
+      }
+      return box;
+    },
+    [clampPoint, unit]
+  );
+
+  const boxFor = useCallback((item) => selectionBox(item, padFor(item, unit)), [unit]);
+
+  // A construction is only ever built on something that already exists, so the reference is found under
+  // the finger before the gesture starts and the result is committed as an ordinary line.
+  const buildConstruction = useCallback(
+    (mode, source, point) => {
+      if (!source) return null;
+      if (mode === 'parallel') return parallelThrough(source, point);
+      // Set-square across the line when the finger is on it, dropped onto it when the finger is anywhere
+      // else: the two perpendiculars a teacher performs are one tool apart.
+      if (distanceToSegment(point, source.a, source.b) <= unit(6)) return perpendicularThrough(source, point);
+      return perpendicularFromPoint(source, point);
+    },
+    [unit]
+  );
+
+  const onPointerDown = (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // One sheet, one pointer. A second finger — or a palm resting on the glass — must not take a stroke
+    // that is already in flight away from the hand that started it, so a live gesture swallows the new
+    // pointer instead of being replaced by it.
+    if (gestureRef.current) return;
+    // A new touch on the sheet commits whatever the open note holds; the editor itself decides whether
+    // that means a new item, an edit, or nothing.
+    if (editing) acceptEditor();
+    const point = toUser(event);
+    if (!point) return;
+    const touch = event.pointerType === 'touch';
+    const reach = unit(touch ? 13 : 7);
+    const target = event.currentTarget;
+    const capture = () => {
+      // The gesture remembers which pointer owns it; every handler below compares against this so the
+      // events of a second finger are ignored instead of being folded into the stroke.
+      gesturePointerRef.current = event.pointerId;
+      try {
+        target.setPointerCapture(event.pointerId);
+      } catch {
+        // The pointer is already gone; the gesture simply ends with the event that follows.
+      }
+    };
+
+    if (PRESENTATION_TOOLS.includes(tool)) {
+      // A presentation tool never writes a stroke: the press moves what the teacher is pointing with — the
+      // light, the ring of the spotlight, the edge of the curtain — and lets go without leaving a mark.
+      const placed = clampPoint(point);
+      capture();
+      if (tool === 'curtain') {
+        gestureRef.current = { kind: 'curtain' };
+        draw.setCurtain(pageNumber, placed.y / Math.max(1, metric?.height));
+        return;
+      }
+      gestureRef.current = { kind: 'present' };
+      draw.setPresentPoint(pageNumber, placed);
+      return;
+    }
+
+    if (tool === 'select') {
+      if (selected) {
+        const box = boxFor(selected);
+        const name = handleAt(box, point, unit(HANDLE_PX));
+        if (name) {
+          capture();
+          gestureRef.current = { kind: 'resize', id: selected.id, handle: name, from: box, original: selected };
+          return;
+        }
+      }
+      const hit = pickTop(point, reach);
+      if (!hit) {
+        draw.clearSelection();
+        return;
+      }
+      if (hit.id !== draw.selectedId) draw.select(hit.id);
+      capture();
+      gestureRef.current = { kind: 'move', id: hit.id, original: hit, start: point };
+      return;
+    }
+
+    if (AID_TOOLS.includes(tool)) {
+      // The aid itself answers for moving and rotating; anything that reaches here is the sheet, which
+      // means the teacher wants the ruler somewhere else.
+      const placed = clampPoint(point);
+      draw.placeAid(tool, pageNumber, placed);
+      return;
+    }
+
+    if (tool === 'eraser') {
+      capture();
+      const gesture = { kind: 'erase', before: items };
+      gestureRef.current = gesture;
+      eraseAt(point, reach, gesture);
+      return;
+    }
+
+    if (tool === 'text') {
+      // The browser answers a click by moving focus to the scroll container, and the editor commits
+      // what it holds when it loses focus: without cancelling the default here the note is accepted
+      // blank in the same gesture that opened it.
+      event.preventDefault();
+      const placed = clampPoint(point);
+      openEditor({ x: placed.x, y: placed.y });
+      return;
+    }
+
+    const caught = catchPoint(point, touch);
+    const style = styleFor(tool);
+
+    if (tool === 'midpoint') {
+      const source = nearestSegment(caught.point, referenceLines, unit(18));
+      if (!source) {
+        showNotice(labels.needLine, caught.point);
+        return;
+      }
+      const tick = midpointTick(source);
+      addInk(tick && createItem({ tool: 'line', points: [tick.a, tick.b], ...style, pageNumber }));
+      return;
+    }
+
+    if (tool === 'parallel' || tool === 'perpendicular') {
+      const source = nearestSegment(caught.point, referenceLines, unit(18));
+      if (!source) {
+        showNotice(labels.needLine, caught.point);
+        return;
+      }
+      capture();
+      const built = buildConstruction(tool, source, caught.point);
+      gestureRef.current = { kind: 'construct', mode: tool, source, point: caught.point, snap: caught.snap, style };
+      publish({ hide: null, item: built ? { tool: 'line', points: [built.a, built.b], ...style } : null, snap: caught.snap, source });
+      return;
+    }
+
+    if (tool === 'bisector') {
+      // One tap on an angle that is already on the board splits it; three taps that are not an angle yet
+      // build one and split that instead.
+      const angleHit = pickTop(caught.point, reach * 1.6);
+      if (angleHit && angleHit.tool === 'angle') {
+        const built = angleBisector(angleHit);
+        if (built) {
+          addInk(createItem({ tool: 'line', points: [built.a, built.b], ...style, pageNumber }));
+          clearPartial();
+          return;
+        }
+      }
+      capture();
+      const points = partialRef.current?.points || [];
+      const gesture = { kind: 'tap', mode: 'bisector', points, anchor: caught.point, point: caught.point, snap: caught.snap, style };
+      gestureRef.current = gesture;
+      publish({ hide: null, item: null, snap: caught.snap, markers: [...points, caught.point] });
+      return;
+    }
+
+    if (tool === 'angle') {
+      capture();
+      const points = partialRef.current?.points || [];
+      const gesture = { kind: 'tap', mode: 'angle', points, anchor: caught.point, point: caught.point, snap: caught.snap, style };
+      gestureRef.current = gesture;
+      publish({ hide: null, item: null, snap: caught.snap, markers: [...points, caught.point] });
+      return;
+    }
+
+    const start = caught.point;
+    capture();
+    if (tool === 'polygon') {
+      gestureRef.current = { kind: 'polygon', anchor: start, point: start, snap: caught.snap, style, sides };
+      publish({ hide: null, item: { tool: 'polygon', points: [start, start], ...style }, snap: caught.snap });
+      return;
+    }
+    if (isTwoPointTool(tool)) {
+      gestureRef.current = { kind: 'shape', tool, anchor: start, point: start, snap: caught.snap, style };
+      publish({ hide: null, item: { tool, points: [start, start], ...style }, snap: caught.snap });
+      return;
+    }
+    gestureRef.current = { kind: 'stroke', tool, points: [start], style };
+    publish({ hide: null, item: { tool, points: [start, start], ...style } });
+  };
+
+  const onPointerMove = (event) => {
+    // A mouse does not have to be pressed to point at something, so the light follows it across the sheet
+    // even when no gesture is open; on a touch screen the same code runs from the drag that started on press.
+    if (PRESENTATION_TOOLS.includes(tool) && !gestureRef.current) {
+      const hovered = toUser(event);
+      if (hovered) draw.setPresentPoint(pageNumber, clampPoint(hovered));
+      return;
+    }
+    const gesture = gestureRef.current;
+    if (!gesture) return;
+    // Only the pointer that opened the gesture moves it; a second finger sliding across the sheet is
+    // ignored rather than dragging the stroke away from the first.
+    if (gesturePointerRef.current !== null && event.pointerId !== gesturePointerRef.current) return;
+    const point = toUser(event);
+    if (!point) return;
+    const touch = event.pointerType === 'touch';
+
+    if (gesture.kind === 'present') {
+      draw.setPresentPoint(pageNumber, clampPoint(point));
+      return;
+    }
+    if (gesture.kind === 'curtain') {
+      draw.setCurtain(pageNumber, clampPoint(point).y / Math.max(1, metric?.height));
+      return;
+    }
+
+    if (gesture.kind === 'stroke') {
+      gesture.points = appendPoint(gesture.points, clampPoint(point), Math.max(0.4, unit(1.4)));
+      publish({ hide: null, item: { tool: gesture.tool, points: gesture.points, ...gesture.style } });
+      return;
+    }
+    if (gesture.kind === 'shape') {
+      const caught = catchPoint(point, touch);
+      let end = caught.point;
+      // A line dragged roughly alongside something already on the board becomes that line's parallel:
+      // the magnet works on direction, not position, so the finger keeps its own length and side.
+      if (snapOn && !caught.snap && !event.shiftKey && (gesture.tool === 'line' || gesture.tool === 'arrow')) {
+        const straight = snapDirection(gesture.anchor, end, referenceAngles);
+        if (straight !== end) {
+          end = straight;
+          caught.snap = { x: end.x, y: end.y, kind: 'direction' };
+        }
+      }
+      gesture.point = constrainShape(gesture.tool, gesture.anchor, clampPoint(end), event.shiftKey);
+      gesture.snap = caught.snap;
+      publish({ hide: null, item: { tool: gesture.tool, points: [gesture.anchor, gesture.point], ...gesture.style }, snap: caught.snap });
+      return;
+    }
+    if (gesture.kind === 'polygon') {
+      const caught = catchPoint(point, touch);
+      gesture.point = snapPolygonCorner(gesture.anchor, caught.point, gesture.sides, event.shiftKey);
+      gesture.snap = caught.snap;
+      publish({ hide: null, item: { tool: 'polygon', points: [gesture.anchor, gesture.point], ...gesture.style }, snap: caught.snap });
+      return;
+    }
+    if (gesture.kind === 'construct') {
+      const caught = catchPoint(point, touch);
+      gesture.point = caught.point;
+      gesture.snap = caught.snap;
+      const built = buildConstruction(gesture.mode, gesture.source, caught.point);
+      if (built) {
+        publish({ hide: null, item: { tool: 'line', points: [built.a, built.b], ...gesture.style }, snap: caught.snap, source: gesture.source });
+      }
+      return;
+    }
+    if (gesture.kind === 'tap') {
+      const caught = catchPoint(point, touch);
+      gesture.point = caught.point;
+      gesture.snap = caught.snap;
+      publish({ hide: null, item: null, snap: caught.snap, markers: [...gesture.points, caught.point] });
+      return;
+    }
+    if (gesture.kind === 'move') {
+      const dx = point.x - gesture.start.x;
+      const dy = point.y - gesture.start.y;
+      if (!gesture.moved && Math.hypot(dx, dy) * scale < MOVE_PX) return;
+      gesture.moved = true;
+      gesture.item = translateItem(gesture.original, dx, dy);
+      publish({ hide: gesture.id, item: gesture.item });
+      return;
+    }
+    if (gesture.kind === 'resize') {
+      gesture.box = resizeTarget(gesture, point);
+      gesture.item = resizeItem(gesture.original, gesture.from, gesture.box);
+      publish({ hide: gesture.id, item: gesture.item });
+      return;
+    }
+    if (gesture.kind === 'erase') {
+      eraseAt(point, unit(event.pointerType === 'touch' ? 13 : 7), gesture);
+    }
+  };
+
+  // Closing a gesture is the same two refs however it ends; what differs is whether the work is written
+  // down. Keeping the teardown in one place is what makes a cancellation trustworthy.
+  const closeGesture = useCallback(() => {
+    gestureRef.current = null;
+    gesturePointerRef.current = null;
+    dropDraft();
+  }, [dropDraft]);
+
+  const onPointerUp = (event) => {
+    const gesture = gestureRef.current;
+    if (!gesture) return;
+    if (gesturePointerRef.current !== null && event.pointerId !== gesturePointerRef.current) return;
+    closeGesture();
+
+    // The light goes out when the finger lifts — a laser is a momentary thing — while the spotlight and the
+    // curtain stay where they were left, because the teacher steps back to talk about what is lit.
+    if (gesture.kind === 'present') {
+      if (tool === 'laser') draw.clearPresentPoint();
+      return;
+    }
+    if (gesture.kind === 'curtain') return;
+
+    if (gesture.kind === 'stroke') {
+      const points = simplify(gesture.points, Math.max(0.3, unit(0.9)));
+      addInk(createItem({ tool: gesture.tool, points, ...gesture.style, pageNumber }));
+      return;
+    }
+    if (gesture.kind === 'shape') {
+      if (distance(gesture.anchor, gesture.point) * scale < MIN_SHAPE_PX) return;
+      addInk(createItem({ tool: gesture.tool, points: [gesture.anchor, gesture.point], ...gesture.style, pageNumber }));
+      return;
+    }
+    if (gesture.kind === 'polygon') {
+      if (distance(gesture.anchor, gesture.point) * scale < MIN_SHAPE_PX) return;
+      addInk(createItem({ tool: 'polygon', points: [gesture.anchor, gesture.point], ...gesture.style, sides: gesture.sides, pageNumber }));
+      return;
+    }
+    if (gesture.kind === 'construct') {
+      const built = buildConstruction(gesture.mode, gesture.source, gesture.point);
+      if (built) addInk(createItem({ tool: 'line', points: [built.a, built.b], ...gesture.style, pageNumber }));
+      return;
+    }
+    if (gesture.kind === 'tap') {
+      // A drag that went nowhere is a tap, and a tap fixes the point where the finger landed; a drag
+      // keeps its end, so both ways of marking an angle on a board give the same shape.
+      const tapped = distance(gesture.anchor, gesture.point) * scale < MIN_SHAPE_PX ? gesture.anchor : gesture.point;
+      const points = [...gesture.points, tapped];
+      if (points.length < 3) {
+        partialRef.current = { mode: gesture.mode, points, style: gesture.style };
+        setPartial(partialRef.current);
+        return;
+      }
+      clearPartial();
+      if (gesture.mode === 'bisector') {
+        const built = bisectorFromPoints(points[0], points[1], points[2]);
+        if (built) addInk(createItem({ tool: 'line', points: [built.a, built.b], ...gesture.style, pageNumber }));
+        else showNotice(labels.needLine, points[0]);
+        return;
+      }
+      addInk(createItem({ tool: 'angle', points, ...gesture.style, pageNumber }));
+      return;
+    }
+    if (gesture.kind === 'move' && gesture.moved && gesture.item) {
+      ink.updatePage(pageNumber, (list) => list.map((item) => (item.id === gesture.id ? gesture.item : item)), { kind: 'move' });
+      return;
+    }
+    if (gesture.kind === 'resize' && gesture.item) {
+      ink.updatePage(pageNumber, (list) => list.map((item) => (item.id === gesture.id ? gesture.item : item)), { kind: 'resize' });
+    }
+  };
+
+  // A cancelled pointer never reaches the commit step above: the browser cancels a touch when the sheet
+  // starts scrolling or a pinch begins, and half a stroke must not be written into the document because of
+  // it. The partial points of an unfinished angle survive, since they live in their own ref — a cancelled
+  // tap is one the teacher never finished, not one they took back.
+  const onPointerCancel = (event) => {
+    const gesture = gestureRef.current;
+    if (!gesture) return;
+    if (gesturePointerRef.current !== null && event.pointerId !== gesturePointerRef.current) return;
+    closeGesture();
+    if (PRESENTATION_TOOLS.includes(tool) && tool !== 'curtain') draw.clearPresentPoint();
+  };
+
+  // The pointer leaving the sheet puts the light out: a spotlight left lit over a page nobody is pointing at
+  // is a lamp the teacher cannot switch off. Only a mouse can leave without letting go — a touch screen fires
+  // its own leave the instant the finger lifts, and a light that went out the moment the teacher stepped
+  // back would never stay on what they were talking about. The curtain is not touched: it is a state of the
+  // page, not of the pointer.
+  const onPointerLeave = (event) => {
+    if (gestureRef.current) return;
+    if (event.pointerType !== 'mouse') return;
+    if (tool === 'laser' || tool === 'spotlight') draw.clearPresentPoint();
+  };
+
+  // A gesture that ends normally releases its capture on pointerup, which has already closed it, so
+  // reaching this handler while a gesture is still open means the capture was taken away mid-stroke.
+  const onLostPointerCapture = (event) => {
+    if (gestureRef.current) onPointerCancel(event);
+  };
+
+  const onDoubleClick = (event) => {
+    if (tool !== 'select') return;
+    const point = toUser(event);
+    if (!point) return;
+    const hit = pickTop(point, unit(10));
+    if (hit && hit.tool === 'text') {
+      draw.select(hit.id);
+      openEditor({ id: hit.id, x: hit.x, y: hit.y, text: hit.text, fontSize: hit.fontSize, color: hit.color });
+    }
+  };
+
+  return {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onLostPointerCapture,
+    onPointerLeave,
+    onDoubleClick,
+    draft,
+    partial,
+    notice,
+    toUser,
+    boxFor,
+    clearPartial,
+  };
+}

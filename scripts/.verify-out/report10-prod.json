@@ -1,0 +1,137 @@
+{
+  "origin": "http://localhost:4173",
+  "corrupt": {
+    "imported": false,
+    "notice": [
+      "This PDF is damaged and could not be opened. The file was not added to the library. Invalid PDF structure."
+    ],
+    "status": null,
+    "slots": 0,
+    "canvases": 0,
+    "passwordBox": false,
+    "body": "YAS PDF Studio Interactive PDF teaching platform Online Phase 02 · PDF viewer engine ع DOCUMENTS Home Open PDF Recent Workspace SYSTEM Settings Diagnostics Open PDF Choose a PDF from this device. The ",
+    "newExceptions": []
+  },
+  "garbage": {
+    "imported": false,
+    "notice": [
+      "This PDF is damaged and could not be opened. The file was not added to the library. Invalid PDF structure."
+    ],
+    "status": null,
+    "slots": 0,
+    "canvases": 0,
+    "passwordBox": false,
+    "body": "YAS PDF Studio Interactive PDF teaching platform Online Phase 02 · PDF viewer engine ع DOCUMENTS Home Open PDF Recent Workspace SYSTEM Settings Diagnostics Open PDF Choose a PDF from this device. The ",
+    "newExceptions": []
+  },
+  "notPdf": {
+    "imported": false,
+    "notice": [
+      "That file is not a PDF document. Choose a .pdf file. not-pdf"
+    ],
+    "status": null,
+    "slots": 0,
+    "canvases": 0,
+    "passwordBox": false,
+    "body": "YAS PDF Studio Interactive PDF teaching platform Online Phase 02 · PDF viewer engine ع DOCUMENTS Home Open PDF Recent Workspace SYSTEM Settings Diagnostics Open PDF Choose a PDF from this device. The ",
+    "newExceptions": []
+  },
+  "encrypted": {
+    "imported": true,
+    "notice": [
+      "Password required This document is encrypted. Enter its password to open it. Document password Unlock",
+      "Password required This document is encrypted. Enter its password to open it. Document password Unlock"
+    ],
+    "status": null,
+    "slots": 0,
+    "canvases": 0,
+    "passwordBox": true,
+    "body": "encrypted.pdf Local copy 2.96 KB Reading document info… Open PDF Present TOOLS Select Pen Highlighter Line Rectangle Ellipse Arrow Text Eraser Undo Redo Drawing and annotation tools arrive in Phase 03",
+    "newExceptions": [],
+    "afterWrong": {
+      "notice": [
+        "Password required That password did not unlock the document. Try again. Document password Unlock",
+        "Password required That password did not unlock the document. Try again. Document password Unlock"
+      ],
+      "status": null,
+      "slots": 0,
+      "canvases": 0,
+      "passwordBox": true,
+      "body": "encrypted.pdf Local copy 2.96 KB Reading document info… Open PDF Present TOOLS Select Pen Highlighter Line Rectangle Ellipse Arrow Text Eraser Undo Redo Drawing and annotation tools arrive in Phase 03"
+    },
+    "afterCorrect": {
+      "notice": [],
+      "status": "PDF.js 4.10.38 pages: 3 open: 273 ms geometry: 21 ms last page: 11 ms",
+      "slots": 3,
+      "canvases": 3,
+      "passwordBox": false,
+      "body": "encrypted.pdf Local copy 2.96 KB · Page 3 · “Password protected document” · generator encrypted Open PDF Present TOOLS Select Pen Highlighter Line Rectangle Ellipse Arrow Text Eraser Undo Redo Drawing"
+    }
+  },
+  "scanned": {
+    "imported": true,
+    "notice": [],
+    "status": "PDF.js 4.10.38 pages: 5 open: 242 ms geometry: 8 ms last page: 9 ms",
+    "slots": 3,
+    "canvases": 3,
+    "passwordBox": false,
+    "body": "scanned.pdf Local copy 2.10 KB · Page 5 · “No text layer document” · generator scanned Open PDF Present TOOLS Select Pen Highlighter Line Rectangle Ellipse Arrow Text Eraser Undo Redo Drawing and anno",
+    "newExceptions": [],
+    "searchPanel": "Search No text layer on these pages. This looks like a scanned document and OCR is not implemented yet."
+  },
+  "mixed": {
+    "imported": true,
+    "notice": [],
+    "status": "PDF.js 4.10.38 pages: 5 open: 183 ms geometry: 8 ms last page: 11 ms",
+    "slots": 3,
+    "canvases": 3,
+    "passwordBox": false,
+    "body": "mixed.pdf Local copy 3.26 KB · Page 5 · “Mixed page geometry document” · generator mixed Open PDF Present TOOLS Select Pen Highlighter Line Rectangle Ellipse Arrow Text Eraser Undo Redo Drawing and an",
+    "newExceptions": [],
+    "overflow": [
+      {
+        "w": 375,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "over": 0
+      },
+      {
+        "w": 768,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "over": 0
+      },
+      {
+        "w": 1440,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "over": 0
+      }
+    ],
+    "layout375": {
+      "docOver": 0,
+      "toolbarWrapped": true,
+      "slots": 3,
+      "pageWidth": 313,
+      "viewport": 375
+    },
+    "layout768": {
+      "docOver": 0,
+      "toolbarWrapped": true,
+      "slots": 3,
+      "pageWidth": 691,
+      "viewport": 768
+    },
+    "keyboard": {
+      "afterDown": 1,
+      "afterHome": 1,
+      "afterEnd": 1
+    },
+    "thumbs": {
+      "open": false,
+      "canvases": 3
+    }
+  },
+  "exceptionCount": 0,
+  "exceptions": []
+}

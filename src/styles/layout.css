@@ -1,0 +1,232 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.shell__topbar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--topbar-height);
+  padding-inline: var(--space-5);
+  background: var(--surface-panel);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.shell__brand-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-brand);
+  color: var(--text-on-brand);
+}
+
+.shell__brand-text {
+  display: grid;
+  min-width: 0;
+}
+
+.shell__brand-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.shell__brand-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell__spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shell__rail {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  background: var(--surface-panel);
+  border-inline-end: 1px solid var(--border-subtle);
+}
+
+.shell__rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.shell__rail-label {
+  padding-inline: var(--space-3);
+  padding-block: var(--space-2);
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.shell__rail .btn--active {
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+}
+
+.shell__main {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.screen {
+  inline-size: min(1320px, 100%);
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-5) var(--space-8);
+  display: grid;
+  gap: var(--space-5);
+}
+
+.screen--narrow {
+  inline-size: min(880px, 100%);
+}
+
+.screen__head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.screen__head-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.screen__actions {
+  display: flex;
+  gap: var(--control-gap);
+  flex-wrap: wrap;
+}
+
+.grid-cards {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+}
+
+.split {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  align-items: start;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.stack--loose {
+  gap: var(--space-5);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.workspace-mode {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 100dvh;
+  background: var(--surface-app);
+}
+
+@media (max-width: 1120px) {
+  .shell {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+
+  .shell__rail {
+    padding-inline: var(--space-2);
+    align-items: stretch;
+  }
+
+  .shell__rail-label {
+    display: none;
+  }
+
+  .shell__rail .nav-label {
+    display: none;
+  }
+
+  .shell__rail .btn {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .shell__rail {
+    grid-column: 1;
+    grid-row: 3;
+    position: sticky;
+    bottom: 0;
+    flex-direction: row;
+    justify-content: space-around;
+    border-inline-end: none;
+    border-block-start: 1px solid var(--border-subtle);
+    padding: var(--space-2);
+  }
+
+  .shell__rail-group {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-around;
+  }
+
+  .shell__main {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .shell__topbar {
+    padding-inline: var(--space-4);
+  }
+
+  .screen {
+    padding: var(--space-5) var(--space-4) var(--space-6);
+  }
+}

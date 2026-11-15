@@ -1,0 +1,250 @@
+.export-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 32, 48, 0.55);
+  z-index: 1000;
+  animation: export-fade-in 0.15s ease;
+}
+
+@keyframes export-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.export-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-panel);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  max-width: 480px;
+  width: 90vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: export-slide-up 0.18s var(--ease-out);
+}
+
+@keyframes export-slide-up {
+  from { transform: translateY(16px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.export-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.export-dialog__header h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.export-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-fast);
+  flex-shrink: 0;
+}
+
+.export-dialog__close:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+}
+
+.export-dialog__close:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.export-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.export-dialog__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.export-dialog__section legend {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.export-dialog__options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.export-dialog__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.export-dialog__option:hover {
+  background: var(--surface-sunken);
+}
+
+.export-dialog__option input[type="radio"] {
+  cursor: pointer;
+  accent-color: var(--brand-accent);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.export-dialog__option-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+/* Quality slider */
+.export-dialog__slider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.export-dialog__slider input[type="range"] {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: var(--brand-accent);
+}
+
+.export-dialog__slider-value {
+  min-width: 36px;
+  text-align: end;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Page range */
+.export-dialog__range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.export-dialog__range > label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.export-dialog__range input[type="radio"] {
+  cursor: pointer;
+  accent-color: var(--brand-accent);
+}
+
+.export-dialog__range-inputs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.export-dialog__range-inputs input[type="number"] {
+  width: 72px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  background: var(--surface-panel);
+  color: var(--text-primary);
+}
+
+.export-dialog__range-inputs input[type="number"]:focus {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 1px;
+  border-color: var(--brand-accent);
+}
+
+/* Footer */
+.export-dialog__footer {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.export-dialog__cancel {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.export-dialog__cancel:hover:not(:disabled) {
+  background: var(--surface-sunken);
+}
+
+.export-dialog__export {
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--brand-accent);
+  color: #fff;
+  cursor: pointer;
+  transition: filter var(--motion-fast);
+}
+
+.export-dialog__export:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.export-dialog__cancel:disabled,
+.export-dialog__export:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

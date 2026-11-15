@@ -1,0 +1,39 @@
+{
+  "origin": "http://localhost:4173",
+  "file": "test-1000p.pdf",
+  "targetPage": 700,
+  "duringSweep": {
+    "active": 1,
+    "top": 0,
+    "shown": "1",
+    "done": 3,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 172 ms geometry: 309 / 1,000 last page: 17 ms"
+  },
+  "arrivalMs": 1206,
+  "afterEarlyJump": {
+    "active": 700,
+    "top": 1257133,
+    "shown": "700",
+    "done": 5,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 172 ms geometry: 2,139 ms last page: 15 ms"
+  },
+  "afterEarlyJumpBlank": [],
+  "lastPage": {
+    "active": 1000,
+    "top": 1796676,
+    "shown": "1000",
+    "done": 3,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 172 ms geometry: 2,139 ms last page: 9 ms"
+  },
+  "lastPageBlank": [],
+  "lastStored": [
+    {
+      "documentId": "doc_507d48cc-a004-4128-a95a-a76f2365b44d",
+      "page": 1000,
+      "withinPage": 0.0002938511771407273,
+      "savedAt": 1793860251847
+    }
+  ],
+  "exceptionCount": 0,
+  "exceptions": []
+}

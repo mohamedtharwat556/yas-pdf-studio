@@ -1,0 +1,86 @@
+{
+  "name": "yas-pdf-studio",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "description": "YAS PDF Studio - offline-first interactive PDF teaching platform (Phase 02 PDF viewer engine)",
+  "author": "YAS PDF Studio",
+  "scripts": {
+    "vendor:pdfjs": "node scripts/copy-pdfjs-assets.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "test:pdfs": "node scripts/make-test-pdfs.mjs",
+    "check:pdf": "node scripts/pdf-engine-check.mjs",
+    "check:draw": "node scripts/draw-engine-check.mjs",
+    "check:export": "node scripts/export-engine-check.mjs",
+    "check:geometry": "node scripts/geometry-check.mjs",
+    "check:sheets": "node scripts/sheets-check.mjs",
+    "check:calc": "node scripts/scientific-check.mjs",
+    "check:i18n": "node scripts/i18n-check.mjs",
+    "check:imports": "node scripts/imports-check.mjs",
+    "check:desktop": "node scripts/desktop-check.mjs",
+    "bench:pdf": "node scripts/pdf-bench.mjs",
+    "predev": "node scripts/copy-pdfjs-assets.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "desktop:start": "electron .",
+    "package:dir": "npm run build && electron-builder --dir",
+    "package:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.3.2",
+    "electron-builder": "^26.0.12",
+    "vite": "^5.4.11",
+    "vite-plugin-pwa": "^0.21.1"
+  },
+  "build": {
+    "appId": "com.yaspdf.studio",
+    "productName": "YAS PDF Studio",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "YAS PDF Studio"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.exe"
+    }
+  }
+}

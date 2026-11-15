@@ -1,0 +1,55 @@
+{
+  "engineText": {
+    "page1Chars": 0,
+    "page1Sample": "",
+    "searches": {
+      "page": {
+        "status": "ok",
+        "matches": 40,
+        "scanned": 20,
+        "truncated": false
+      },
+      "Phase": {
+        "status": "ok",
+        "matches": 0,
+        "scanned": 20,
+        "truncated": false
+      },
+      "Phase 02": {
+        "status": "ok",
+        "matches": 0,
+        "scanned": 20,
+        "truncated": false
+      },
+      "YAS": {
+        "status": "ok",
+        "matches": 40,
+        "scanned": 20,
+        "truncated": false
+      },
+      "zzzz": {
+        "status": "ok",
+        "matches": 0,
+        "scanned": 20,
+        "truncated": false
+      }
+    }
+  },
+  "uiSearch": {
+    "counts": {
+      ".pdf__mark": 6,
+      ".pdf__match-rect": 0,
+      "[data-match-index]": 0,
+      ".pdf__search svg rect": 0,
+      "rect": 0
+    },
+    "readout": "Search 40 matches 1 / 40",
+    "status": "PDF.js 4.10.38 pages: 20 open: 401 ms geometry: 47 ms last page: 85 ms"
+  },
+  "uiSearchShot": "10-ui-search.png",
+  "fatal": "page eval: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')\n    at <anonymous>:4:21\n    at <anonymous>:12:5",
+  "consoleErrors": [],
+  "exceptions": [
+    "Error: Worker was destroyed"
+  ]
+}

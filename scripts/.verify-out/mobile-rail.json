@@ -1,0 +1,104 @@
+{
+  "atTop": {
+    "count": 11,
+    "enabled": 9,
+    "boxTop": 151,
+    "boxBottom": 379,
+    "clientH": 226,
+    "scrollH": 376,
+    "scrollTop": 0,
+    "maxScroll": 150,
+    "overflowY": "auto",
+    "docOverflowX": 0,
+    "below": 2,
+    "above": 0
+  },
+  "atBottom": {
+    "count": 11,
+    "enabled": 9,
+    "boxTop": 151,
+    "boxBottom": 379,
+    "clientH": 226,
+    "scrollH": 376,
+    "scrollTop": 150,
+    "maxScroll": 150,
+    "overflowY": "auto",
+    "docOverflowX": 0,
+    "below": 0,
+    "above": 9
+  },
+  "sweep": {
+    "buttons": [
+      {
+        "label": "Select",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Pen",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Highlighter",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Line",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Rectangle",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Ellipse",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Arrow",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Text",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Eraser",
+        "disabled": false,
+        "fullyVisible": true
+      },
+      {
+        "label": "Undo",
+        "disabled": true,
+        "fullyVisible": true
+      },
+      {
+        "label": "Redo",
+        "disabled": true,
+        "fullyVisible": true
+      }
+    ],
+    "allReachable": true,
+    "unreachable": []
+  },
+  "verdict": {
+    "buttons": 11,
+    "enabled": 9,
+    "bandHeight": 226,
+    "contentHeight": 376,
+    "scrollable": true,
+    "overflowY": "auto",
+    "clippedAtTopOffset": 2,
+    "clippedAfterScrollingToEnd": 9,
+    "documentOverflowX": 0,
+    "everyButtonReachableByScrolling": true,
+    "unreachable": []
+  }
+}

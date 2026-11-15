@@ -1,0 +1,736 @@
+.pdf__viewer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  min-height: 0;
+  min-width: 0;
+}
+
+.pdf__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.pdf__toolbar--hidden {
+  display: none;
+}
+
+.pdf__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.pdf__group--end {
+  margin-inline-start: auto;
+}
+
+.pdf__status {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  border-block-start: 1px dashed var(--border-subtle);
+  padding-block-start: var(--space-2);
+}
+
+.pdf__status-warn {
+  color: var(--state-attention);
+  font-weight: 650;
+}
+
+.pdf__stage {
+  /* Flex rather than a two-column grid: the thumbnail rail mounts and unmounts, and a grid would
+     place the scroll area in the rail's auto track and collapse it whenever the rail is closed. */
+  display: flex;
+  gap: var(--space-3);
+  min-height: 0;
+  min-width: 0;
+}
+
+.pdf__scroll {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  /* Board gestures pan the document; browser pinch-zoom would fight the viewer's own zoom. */
+  touch-action: pan-x pan-y;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  min-height: 0;
+  min-inline-size: 0;
+}
+
+.pdf__stack {
+  position: relative;
+  inline-size: 100%;
+}
+
+.pdf__slot {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.pdf__page {
+  position: relative;
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-md);
+  flex: none;
+  contain: layout paint;
+}
+
+.pdf__canvas {
+  display: block;
+  border-radius: var(--radius-xs);
+  /* The bitmap is the page, not the interface: PDF.js lays each text run out with the canvas context's own
+     direction, so an Arabic shell would reorder an English worksheet's words. */
+  direction: ltr;
+}
+
+.pdf__mark {
+  position: absolute;
+  background: rgba(255, 213, 79, 0.42);
+  outline: 1px solid rgba(255, 168, 0, 0.55);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.pdf__mark--active {
+  background: rgba(255, 122, 89, 0.55);
+  outline-color: var(--state-unsupported);
+}
+
+.pdf__page-state {
+  position: absolute;
+  /* Above the ink layer, so the retry control stays reachable while a page has failed to paint. */
+  z-index: 3;
+  inset-inline: var(--space-3);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.pdf__page-state--error {
+  color: var(--state-unsupported);
+}
+
+.pdf__retry {
+  min-block-size: 34px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.pdf__page-number {
+  position: absolute;
+  inset-block-end: -1.4rem;
+  inset-inline-end: 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.pdf__thumbs {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  inline-size: 172px;
+  min-height: 0;
+  padding: var(--space-2);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* The arrange toolbar parks above the tiles and only this list scrolls, so a sheet can never slide
+   under the controls and have its taps swallowed by them. */
+.pdf__thumbs-list {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.pdf__thumb {
+  position: relative;
+  display: block;
+  flex: none;
+  inline-size: 100%;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.pdf__thumb-canvas {
+  display: block;
+  margin-inline: auto;
+  background: var(--surface-panel);
+  direction: ltr;
+}
+
+.pdf__thumb--active {
+  border-color: var(--brand-blue);
+}
+
+.pdf__thumb--pending {
+  background: repeating-linear-gradient(135deg, var(--surface-sunken), var(--surface-sunken) 8px, var(--surface-panel) 8px, var(--surface-panel) 16px);
+}
+
+.pdf__thumb-number {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-end: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.82);
+  border-radius: var(--radius-pill);
+  padding: 0 6px;
+}
+
+/* The tile's own controls sit over the preview: a full-size button that answers a tap, the grip a finger
+   lifts the sheet by, and the row of turn/copy/drop buttons along the bottom edge. */
+.pdf__thumb-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pdf__thumb-grip {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  z-index: 3;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.86);
+  cursor: grab;
+  touch-action: none;
+}
+
+.pdf__thumb-tools {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 2px;
+  z-index: 3;
+  display: flex;
+  gap: 2px;
+}
+
+.pdf__thumb-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 22px;
+  block-size: 22px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+}
+
+.pdf__thumb-tools button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.pdf__thumb--lifted {
+  opacity: 0.45;
+}
+
+.pdf__thumb--over {
+  border-color: var(--brand-blue);
+  outline: 2px solid var(--brand-blue);
+  outline-offset: -2px;
+}
+
+.pdf__thumbs-head {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  padding-block-end: var(--space-1);
+  background: var(--surface-panel);
+}
+
+.pdf__thumbs-select-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.pdf__thumbs-select-all {
+  cursor: pointer;
+  accent-color: var(--brand-accent);
+}
+
+.pdf__thumbs-select-count {
+  user-select: none;
+}
+
+.pdf__thumbs-cut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pdf__thumbs-cut:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.pdf__thumbs-paste {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pdf__thumbs-paste:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.pdf__thumbs-split {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pdf__thumbs-split:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.pdf__thumbs-merge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pdf__thumbs-merge:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.pdf__thumbs-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pdf__thumbs-undo:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.pdf__thumbs-undo:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pdf__thumbs-redo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pdf__thumbs-redo:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.pdf__thumbs-redo:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pdf__thumb-checkbox {
+  position: absolute;
+  inset-inline: 4px;
+  inset-block-start: 4px;
+  cursor: pointer;
+  accent-color: var(--brand-accent);
+}
+
+.pdf__thumbs-reset,
+.pdf__thumbs-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  cursor: pointer;
+}
+
+.pdf__thumbs-import-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+}
+
+.pdf__thumbs-import-row input {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  min-block-size: 24px;
+  padding-inline: var(--space-1);
+  padding-block: var(--space-1);
+  inline-size: 50px;
+}
+
+.pdf__thumbs-import-row input:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 1px;
+}
+
+.pdf__thumbs-import-sep {
+  display: inline;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  padding-inline: var(--space-1);
+}
+
+.pdf__thumbs-import-confirm,
+.pdf__thumbs-import-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  cursor: pointer;
+}
+
+.pdf__thumbs-import-confirm:hover {
+  background: var(--brand-accent);
+  color: var(--surface-panel);
+}
+
+.pdf__thumbs-import-cancel:hover {
+  background: var(--surface-canvas);
+}
+
+.pdf__input {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  min-block-size: var(--touch-size);
+  padding-inline: var(--space-3);
+  padding-block: var(--space-2);
+  inline-size: 100%;
+}
+
+.pdf__input:focus-visible {
+  outline: 3px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+.pdf__input--invalid {
+  border-color: var(--state-unsupported);
+}
+
+.pdf__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.pdf__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+[dir='rtl'] .pdf__nav-prev svg,
+[dir='rtl'] .pdf__nav-next svg {
+  transform: scaleX(-1);
+}
+
+.pdf__nav-ind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pdf__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pdf__nav-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pdf__nav-field-label {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.pdf__nav .pdf__input {
+  inline-size: 5.5ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf__nav-total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf__zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.pdf__zoom-value {
+  min-inline-size: 4.5ch;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  inline-size: 100%;
+}
+
+.pdf__search .pdf__field {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.pdf__search-msg {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  flex: 1 1 auto;
+}
+
+.pdf__msg--warn {
+  color: var(--state-attention);
+  font-weight: 620;
+}
+
+.pdf__search-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pdf__search-count {
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf__busy {
+  position: sticky;
+  inset-block-start: 0;
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-2);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.pdf__notice {
+  padding: var(--space-4);
+}
+
+.pdf__password {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-block-start: var(--space-3);
+}
+
+.pdf__error-detail {
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+}
+
+.pdf__empty {
+  display: grid;
+  place-items: center;
+  min-block-size: 320px;
+  padding: var(--space-5);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.pdf__reveal {
+  position: fixed;
+  inset-block-end: var(--space-4);
+  /* Physical centering: inline-start would flip the anchor in RTL and push the pill off-centre. */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
+@media (max-width: 900px) {
+  .pdf__stage {
+    flex-direction: column;
+  }
+
+  .pdf__thumbs {
+    inline-size: 100%;
+    max-block-size: 220px;
+    flex-direction: row;
+  }
+
+  .pdf__thumbs-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .pdf__thumb {
+    inline-size: 150px;
+    flex: none;
+  }
+}
+
+@media (max-width: 620px) {
+  /* Every control in the toolbar wraps to its own line on a phone, and the strip was measured at 440px of
+     an 844px screen: the sheet below it got zero and there was nothing left to draw on. The controls stay
+     reachable, but inside a capped, self-scrolling band, and the thumbnail rail shrinks to a film strip. */
+  .pdf__toolbar {
+    max-block-size: 15vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .pdf__thumbs {
+    max-block-size: 92px;
+  }
+
+  .pdf__thumb {
+    inline-size: 58px;
+  }
+}

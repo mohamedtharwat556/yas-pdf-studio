@@ -1,0 +1,376 @@
+.ws {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* min-height alone lets the row tracks grow with the document, which would mount every page. */
+  height: 100dvh;
+  min-height: 100dvh;
+  background: var(--surface-app);
+}
+
+.ws:fullscreen {
+  background: var(--surface-app);
+}
+
+.ws__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-panel);
+  border-block-end: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.ws__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-end: var(--space-3);
+  margin-inline-end: var(--space-1);
+  border-inline-end: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.ws__group:last-child {
+  border-inline-end: none;
+}
+
+.ws__title {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.ws__title-name {
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws__title-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.ws__body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  min-height: 0;
+}
+
+/* The scientific panel is a third column, not a dialog: the sum being worked out is on the sheet beside it.
+   It gets a fixed band and the page keeps everything left over, so opening it never resizes the canvas. */
+.ws__body--calc {
+  grid-template-columns: auto minmax(268px, 20rem) minmax(0, 1fr);
+}
+
+/* Below this width a third column would leave the sheet narrower than an A4 page at readable zoom, so the
+   panel takes its own strip under the rail and the page keeps the rest of the screen. */
+@media (max-width: 1180px) {
+  .ws__body--calc {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .ws__body--calc .calc {
+    max-block-size: 46vh;
+  }
+}
+
+.ws__sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* Wide enough for the longest word a geometry tile has to carry. At two tiles across, Perpendicular
+     line arrived broken into Perpe / ndicul / ar on the board, which is not a label a teacher can read at
+     arm's length; three touch units give every caption its whole word back. */
+  width: calc(var(--touch-size) * 3 + var(--space-3));
+  padding: var(--space-3) var(--space-2);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow-y: auto;
+}
+
+.ws__sidebar-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.ws__sidebar-note {
+  margin-block-start: auto;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ws__canvas-area {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+  /* The board is laid over this area rather than in place of the viewer, so the viewer keeps its scroll
+     position while the teacher writes. That only works if this box is the board's containing block. */
+  position: relative;
+}
+
+/* Phase C: the whiteboard. A surface of its own, letterboxed into the space the rail left free, with the
+   page still mounted and untouched underneath it. */
+.ws__board {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.ws__board-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ws__board-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.ws__board-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 40px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--brand-blue);
+  border-radius: var(--radius-pill);
+  background: var(--surface-panel);
+  color: var(--brand-blue-strong);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ws__board-exit:hover {
+  background: var(--brand-blue-soft);
+}
+
+.ws__board-area {
+  display: grid;
+  place-items: center;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.ws__board-surface {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+.ws__board-note {
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* The switch in the rail wears a border at rest, so it reads as a place to turn on rather than one more
+   tool to pick from the group above it. */
+.ws__board-switch {
+  border-color: var(--border-strong);
+}
+
+.ws__canvas {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  min-block-size: 320px;
+  overflow: hidden;
+}
+
+.ws__paper {
+  inline-size: min(100%, 780px);
+  aspect-ratio: 1 / 1.414;
+  max-block-size: 100%;
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  text-align: center;
+  gap: var(--space-3);
+}
+
+.ws__pagenav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--control-gap);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-panel);
+  border-block-start: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.ws__pageind {
+  display: grid;
+  padding-inline: var(--space-4);
+  text-align: center;
+  min-inline-size: 160px;
+}
+
+.ws__pageind-value {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.ws__pageind-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.ws__footer-note {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  padding-block: var(--space-3);
+}
+
+.ws__rail-btn {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  inline-size: 100%;
+  min-block-size: var(--touch-size);
+  padding-block: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+@media (hover: hover) {
+  .ws__rail-btn:hover:not(:disabled) {
+    background: var(--surface-sunken);
+    color: var(--text-primary);
+  }
+}
+
+.ws__rail-btn[aria-pressed='true'] {
+  background: var(--brand-blue-soft);
+  border-color: var(--brand-blue);
+  color: var(--brand-blue);
+}
+
+.ws__rail-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ws__rail-caption {
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  padding-inline: 2px;
+  /* break-word, not anywhere: anywhere tells a flex item it may shrink to a single letter, which is how
+     Snap arrived as Sna p. Hyphenation is the polite version of the same licence. */
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+@media (max-width: 900px) {
+  .ws__body {
+    grid-template-columns: minmax(0, 1fr);
+    /* The rail is a strip above the page now, so the sheet has to be given what is left instead of
+       being sized by its own content: without this row the scroll area collapses to a sliver and a
+       reader on a phone can see neither the page nor the ink they just drew. */
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .ws__sidebar {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    overflow: visible;
+    align-items: flex-start;
+  }
+
+  .ws__rail-btn {
+    inline-size: auto;
+    min-inline-size: var(--touch-size);
+  }
+
+  .ws__sidebar-label {
+    display: none;
+  }
+
+  .ws__sidebar-note {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  /* Three wrapped strips on a phone eat the whole screen and leave the sheet a sliver nobody can draw
+     on. Each control stays reachable: the bars keep every button inside a capped band that scrolls on its
+     own, and the page keeps the larger share of the viewport. The rail wraps rather than becoming a
+     horizontal swipe because a sideways rail leaks into the document and the whole workspace pans. */
+  .ws__toolbar {
+    max-block-size: 16vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ws__sidebar {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    max-block-size: 27vh;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .ws__swatches,
+  .ws__widths {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .ws__rail-btn {
+    flex: none;
+    padding-inline: 4px;
+  }
+
+  .ws__rail-caption {
+    display: none;
+  }
+}

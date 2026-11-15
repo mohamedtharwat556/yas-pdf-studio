@@ -1,0 +1,226 @@
+import { memo, useCallback, useEffect, useState } from 'react';
+import Button from '../../components/ui/Button';
+import Icon from '../../components/ui/Icon';
+import Notice from '../../components/ui/Notice';
+import Segmented from '../../components/ui/Segmented';
+import StatusPill from '../../components/ui/StatusPill';
+import Switch from '../../components/ui/Switch';
+import { useApp } from '../../app/providers/SettingsProvider';
+import useLibraryStats from '../../hooks/useLibraryStats';
+import useShellStatus from '../../hooks/useShellStatus';
+import { clearDocuments } from '../../services/db/documents';
+import { readPersistenceStatus, readStorageEstimate } from '../../services/offline/shellStatus';
+import { getInstallStatusSnapshot } from '../../services/offline/installStatus';
+import { STATUS } from '../../services/diagnostics/status';
+import { statusLabel } from '../../utils/statusLabel';
+import { ENGINES } from '../../engines';
+import { formatBytes, formatNumber } from '../../utils/format';
+import { LANGUAGES } from '../../utils/i18n/dictionary';
+
+const TOUCH_OPTIONS = ['compact', 'comfortable', 'large', 'xl'];
+const TEXT_OPTIONS = ['small', 'normal', 'large', 'xlarge'];
+
+function SettingBlock({ title, hint, children }) {
+  return (
+    <div className="field">
+      <span className="field__label">{title}</span>
+      {children}
+      {hint ? <span className="field__hint">{hint}</span> : null}
+    </div>
+  );
+}
+
+function SettingsScreen() {
+  const { t, locale, settings, update } = useApp();
+  const library = useLibraryStats();
+  const { shell, installApp } = useShellStatus();
+  const [estimate, setEstimate] = useState(null);
+  const [persist, setPersist] = useState(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const install = getInstallStatusSnapshot();
+  // Same verdict as the diagnostics screen: a missing grant is board-dependent, not a missing API.
+  const persistStatus = persist === true ? STATUS.SUPPORTED : persist === false ? STATUS.NEEDS_TESTING : STATUS.UNSUPPORTED;
+
+  const refreshStorage = useCallback(async () => {
+    setEstimate(await readStorageEstimate());
+    setPersist(await readPersistenceStatus());
+  }, []);
+
+  useEffect(() => {
+    refreshStorage();
+  }, [refreshStorage]);
+
+  const clearLibrary = useCallback(async () => {
+    await clearDocuments();
+    setConfirmClear(false);
+    await library.refresh();
+    await refreshStorage();
+  }, [library, refreshStorage]);
+
+  const cached = Boolean(shell?.precache?.found && shell.precache.entries > 0);
+
+  return (
+    <div className="screen screen--narrow">
+      <header className="screen__head">
+        <h1>{t('settings.title')}</h1>
+        <p>{t('settings.body')}</p>
+      </header>
+
+      <section className="card">
+        <div className="card__title">
+          <span className="card__icon">
+            <Icon name="typography" size={22} />
+          </span>
+          <h2>{t('settings.appearance')}</h2>
+        </div>
+
+        <SettingBlock title={t('settings.language')}>
+          <Segmented
+            ariaLabel={t('settings.language')}
+            value={settings.language}
+            onChange={(value) => update('language', value)}
+            options={Object.entries(LANGUAGES).map(([value, meta]) => ({ value, label: meta.label }))}
+          />
+        </SettingBlock>
+
+        <SettingBlock title={t('settings.touch')} hint={t('settings.touchHint')}>
+          <Segmented
+            ariaLabel={t('settings.touch')}
+            value={settings.touchTarget}
+            onChange={(value) => update('touchTarget', value)}
+            options={TOUCH_OPTIONS.map((value) => ({ value, label: t(`touch.${value}`) }))}
+          />
+        </SettingBlock>
+
+        <SettingBlock title={t('settings.text')} hint={t('settings.textHint')}>
+          <Segmented
+            ariaLabel={t('settings.text')}
+            value={settings.textScale}
+            onChange={(value) => update('textScale', value)}
+            options={TEXT_OPTIONS.map((value) => ({ value, label: t(`text.${value}`) }))}
+          />
+        </SettingBlock>
+
+        <Switch
+          checked={settings.highContrast}
+          onChange={(value) => update('highContrast', value)}
+          label={t('settings.contrast')}
+          hint={t('settings.contrastHint')}
+        />
+      </section>
+
+      <section className="card">
+        <div className="card__title">
+          <span className="card__icon">
+            <Icon name="database" size={22} />
+          </span>
+          <h2>{t('settings.library')}</h2>
+        </div>
+        <div className="row">
+          <span className="pill pill--unknown">
+            {t('settings.libraryDocs')}: {library.error ? '—' : `${formatNumber(library.count, locale)} · ${formatBytes(library.bytes, locale)}`}
+          </span>
+          <span className="pill pill--unknown">
+            {t('settings.librarySize')}: {estimate ? `${formatBytes(estimate.usage, locale)} / ${formatBytes(estimate.quota, locale)}` : '—'}
+          </span>
+        </div>
+        {library.error ? <Notice tone="error">{library.error}</Notice> : null}
+        <div className="row">
+          {confirmClear ? (
+            <>
+              <span style={{ fontWeight: 600 }}>{t('settings.clearConfirm')}</span>
+              <Button variant="danger" icon="trash" onClick={clearLibrary}>
+                {t('settings.clearLibrary')}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirmClear(false)}>
+                {t('common.cancel')}
+              </Button>
+            </>
+          ) : (
+            <Button variant="danger" icon="trash" onClick={() => setConfirmClear(true)} disabled={!library.count}>
+              {t('settings.clearLibrary')}
+            </Button>
+          )}
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card__title">
+          <span className="card__icon">
+            <Icon name="download" size={22} />
+          </span>
+          <h2>{t('settings.platform')}</h2>
+        </div>
+
+        <div className="stack">
+          <div className="row">
+            <span style={{ minWidth: '220px' }}>{t('settings.offline')}</span>
+            <StatusPill status={cached ? STATUS.SUPPORTED : STATUS.NEEDS_TESTING} label={cached ? t('home.status.shellReady') : t('home.status.shellNotYet')} />
+            <span className="card__meta">{shell?.precache?.found ? `${shell.precache.entries} entries` : '—'}</span>
+          </div>
+
+          <div className="row">
+            <span style={{ minWidth: '220px' }}>{t('settings.install')}</span>
+            <StatusPill status={install.status} label={statusLabel(t, install.status)} />
+            <span className="card__meta">{install.detail}</span>
+          </div>
+
+          <div className="row">
+            <span style={{ minWidth: '220px' }}>{t('diag.storage.persist')}</span>
+            <StatusPill
+              status={persistStatus}
+              label={statusLabel(t, persistStatus)}
+            />
+            <span className="card__meta">{persist === null ? 'StorageManager.persisted() unavailable' : `persisted(): ${String(persist)}`}</span>
+          </div>
+
+          <span className="field__hint">{t('settings.installHint')}</span>
+
+          <div className="screen__actions">
+            {install.canPrompt ? (
+              <Button variant="primary" icon="download" onClick={installApp}>
+                {t('settings.install')}
+              </Button>
+            ) : null}
+            <Button variant="outline" icon="refresh" onClick={() => window.location.reload()}>
+              {t('settings.reinstall')}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card__title">
+          <span className="card__icon">
+            <Icon name="info" size={22} />
+          </span>
+          <h2>{t('settings.about')}</h2>
+        </div>
+        <div className="row">
+          <span className="pill pill--unknown">
+            {t('settings.phase')}: {t('app.phase')}
+          </span>
+          <span className="pill pill--unknown">
+            {t('settings.build')}: v{__APP_VERSION__}
+          </span>
+        </div>
+        <span className="field__label">{t('settings.renderers')}</span>
+        <ul className="list">
+          {ENGINES.map((engine) => (
+            <li className="list__row" key={engine.id}>
+              <strong style={{ flex: '1 1 160px' }}>{engine.label}</strong>
+              <StatusPill status={engine.available ? STATUS.SUPPORTED : STATUS.UNSUPPORTED} label={engine.phase} />
+              <span className="card__meta" style={{ flex: '1 1 240px' }}>
+                {engine.note}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p>{t('settings.renderersValue')}</p>
+      </section>
+    </div>
+  );
+}
+
+export default memo(SettingsScreen);

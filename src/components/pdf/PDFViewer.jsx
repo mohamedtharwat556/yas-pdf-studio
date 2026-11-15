@@ -1,0 +1,685 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Button from '../ui/Button';
+import EmptyState from '../ui/EmptyState';
+import Notice from '../ui/Notice';
+import AnnotationLayer from '../annotation/AnnotationLayer';
+import PageThumbnails from './PageThumbnails';
+import PdfPageCanvas from './PdfPageCanvas';
+import PDFToolbar from './PDFToolbar';
+import useElementSize from '../../hooks/useElementSize';
+import usePdfDocument, { DOC_STATUS } from '../../hooks/usePdfDocument';
+import usePdfKeyboard from '../../hooks/usePdfKeyboard';
+import usePdfScroll from '../../hooks/usePdfScroll';
+import usePdfSearch from '../../hooks/usePdfSearch';
+import usePdfZoom from '../../hooks/usePdfZoom';
+import usePageAssets from '../../hooks/usePageAssets';
+import usePageSheets from '../../hooks/usePageSheets';
+import { sheetKind } from '../../engines/pages';
+import { rasterizePdfPages } from '../../engines/pages/pdfImport';
+import {
+  DEFAULT_MAX_DEVICE_PIXELS,
+  DOC_ERROR,
+  buildLayout,
+  clampPage,
+  createRenderLimiter,
+  pdfEngineVersion,
+  printedBoxes,
+  readDevicePixelRatio,
+  readImageFile,
+} from '../../engines/pdf';
+import { useApp } from '../../app/providers/SettingsProvider';
+import { loadReadingPosition, saveReadingPosition } from '../../services/db/positions';
+
+export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewport, onFullscreenToggle, onCalculatorToggle, boardOpen, ink, draw, onPagesReady }) {
+  const { t, tn, dir } = useApp();
+  // The scroll container only exists once a document is ready, so it is held in state and handed to
+  // the hooks as the live element rather than as a ref.
+  const [scrollNode, setScrollNode] = useState(null);
+  const searchInputRef = useRef(null);
+  const pageRef = useRef(1);
+  const anchorRef = useRef(null);
+  const limiterRef = useRef(null);
+  const pendingRef = useRef(null);
+  const pendingTimerRef = useRef(0);
+  const sizeRef = useRef({ width: 0, height: 0 });
+  const userMovedRef = useRef(false);
+  const lastSavedRef = useRef(null);
+  const positionRef = useRef(null);
+  const reportedRef = useRef(null);
+  const renderedPagesRef = useRef(new Map());
+  if (!limiterRef.current) limiterRef.current = createRenderLimiter(3);
+
+  const [dpr] = useState(() => readDevicePixelRatio());
+  const [version] = useState(() => pdfEngineVersion());
+  const [chromeVisible, setChromeVisible] = useState(true);
+  const [thumbsOpen, setThumbsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [paint, setPaint] = useState({ ms: 0, capped: false });
+  const [pendingEpoch, setPendingEpoch] = useState(0);
+  const [focusSlot, setFocusSlot] = useState(0);
+  const [passwordDraft, setPasswordDraft] = useState('');
+
+  const reader = usePdfDocument({ documentId, blob });
+  const { doc, info, metrics, status, error } = reader;
+  const numPages = info?.numPages || 0;
+  const search = usePdfSearch({ doc, numPages });
+  const size = useElementSize(scrollNode);
+
+  // The reading sequence of this document: which page sits in each slot and how far that slot is turned.
+  // It is read back from the store before anything is laid out, because a stack built on the shipped
+  // order and then rearranged under the reader's scroll would jump the moment the stored order arrived.
+  const order = usePageSheets({ documentId, numPages });
+  const sheetList = order.sheets;
+  // The pictures the reader lifted in, fetched once for the whole sequence and shared by the stack and
+  // the rail. A picture page is already laid out from the size it was made at, so only its painting
+  // waits on this.
+  const assetUrls = usePageAssets(sheetList);
+  // Slots, not source pages, are what the reader counts: a document with a page removed reads as one
+  // page shorter, and the toolbar, the search and the keyboard all speak that same number.
+  const total = sheetList.length || numPages;
+
+  // One rotated metric per slot. A slot whose page has not been measured yet answers with a hole, and the
+  // stack stops at the first hole exactly as it does while a fresh file is still being measured: laying a
+  // placeholder into the middle would put every page below it in the wrong place.
+  const ordered = useMemo(() => (order.ready ? order.arrangeFor(metrics) : []), [order, metrics]);
+  const known = useMemo(() => {
+    let count = 0;
+    while (count < ordered.length && ordered[count]) count += 1;
+    return count === ordered.length ? ordered : ordered.slice(0, count);
+  }, [ordered]);
+
+  const zoom = usePdfZoom({
+    metrics: known,
+    pageRef,
+    containerWidth: size.width,
+    containerHeight: size.height,
+  });
+
+  const layout = useMemo(() => buildLayout({ metrics: known, scale: zoom.scale }), [known, zoom.scale]);
+  const scroll = usePdfScroll({ container: scrollNode, layout, viewportHeight: size.height });
+
+  const currentPage = known.length ? clampPage(scroll.currentPage, sheetList.length || known.length) : 1;
+  pageRef.current = currentPage;
+
+  const range = useMemo(
+    () => ({ start: Math.max(1, scroll.range.start), end: Math.min(known.length, scroll.range.end) }),
+    [scroll.range, known.length]
+  );
+
+  useEffect(() => {
+    if (info && onInfo) onInfo(info);
+  }, [info, onInfo]);
+
+  // Anything that writes into the page needs the same two numbers the overlay paints with: which page the
+  // reader is on and how big it is in points. Zoom is deliberately left out, because ink is stored in page
+  // points and an answer written at 40% has to land in the same margin as one written at 200%. The reader
+  // handed back is the page's own printed text, so a written answer can be put beside the question instead of
+  // across it; it travels with the geometry because it belongs to this document's proxy and nobody else's.
+  const readPrinted = useCallback((pageNumber) => printedBoxes(doc, pageNumber), [doc]);
+
+  useEffect(() => {
+    if (!onViewport) return;
+    // The scientific panel writes into whichever page is on screen and the ink belongs to the page of
+    // the original file, never to the slot, so what is reported is the source page and that page's own
+    // upright size — whatever turn the slot carrying it happens to be wearing. A page the reader added
+    // has no line in the file to be measured from, so it answers with the size it was made at.
+    const sheet = sheetList[currentPage - 1];
+    const metric = sheet ? order.metricOf(sheet, metrics) : null;
+    if (!sheet || !metric) return;
+    const last = reportedRef.current;
+    if (
+      last &&
+      last.pageNumber === sheet.source &&
+      last.width === metric.width &&
+      last.height === metric.height &&
+      last.readPrinted === readPrinted
+    ) {
+      return;
+    }
+    reportedRef.current = { pageNumber: sheet.source, width: metric.width, height: metric.height, readPrinted };
+    onViewport(reportedRef.current);
+  }, [currentPage, sheetList, metrics, order, onViewport, readPrinted]);
+
+  // Zooming has to be anchored against the old layout, before the new page heights are applied.
+  const withAnchor = useCallback(
+    (action) => () => {
+      anchorRef.current = scroll.anchorNow();
+      action();
+    },
+    [scroll]
+  );
+
+  const zoomIn = withAnchor(zoom.zoomIn);
+  const zoomOut = withAnchor(zoom.zoomOut);
+  const fitWidth = withAnchor(zoom.fitWidth);
+  const fitPage = withAnchor(zoom.fitPage);
+  const actualSize = withAnchor(zoom.actualSize);
+
+  useLayoutEffect(() => {
+    if (!anchorRef.current) return;
+    scroll.applyAnchor(anchorRef.current);
+    anchorRef.current = null;
+  }, [layout, scroll]);
+
+  // A position is only worth a write once it differs from what is already stored, so merely opening
+  // a document leaves no record behind. While an anchor is still being applied the offsets on screen
+  // are the engine's, not the reader's, so saving then would record a half-positioned view.
+  const savePositionNow = useCallback((id) => {
+    const anchor = positionRef.current;
+    if (!anchor || pendingRef.current) return;
+    const previous = lastSavedRef.current;
+    if (previous && previous.page === anchor.page && Math.abs((previous.withinPage || 0) - anchor.withinPage) < 0.01) return;
+    lastSavedRef.current = anchor;
+    saveReadingPosition(id, anchor).catch(() => null);
+  }, []);
+
+  const stopAnchor = useCallback(() => {
+    pendingRef.current = null;
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = 0;
+    }
+  }, []);
+
+  // The anchor arrives from an asynchronous read, so it can be ready long after the last layout change
+  // and the application would then never run; the epoch is what gives it a render of its own.
+  const setPendingAnchor = useCallback((pending) => {
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = 0;
+    }
+    pendingRef.current = pending;
+    if (pending) setPendingEpoch((count) => count + 1);
+  }, []);
+
+  // Where the reader stopped is kept per document, so a reopened PDF starts where it was left.
+  useEffect(() => {
+    if (!documentId) return undefined;
+    let active = true;
+    userMovedRef.current = false;
+    positionRef.current = null;
+    stopAnchor();
+    lastSavedRef.current = null;
+    loadReadingPosition(documentId)
+      .then((position) => {
+        if (active && position && (position.page > 1 || position.withinPage > 0.01)) {
+          setPendingAnchor({ source: 'resume', anchor: position });
+        }
+        if (active) lastSavedRef.current = position;
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+      stopAnchor();
+    };
+  }, [documentId, setPendingAnchor, stopAnchor]);
+
+  // A resume must never land on top of a scroll the reader already made, and our own programmatic
+  // jump dispatches no DOM events, so real input is the only thing that cancels a pending resume.
+  useEffect(() => {
+    if (!scrollNode) return undefined;
+    const mark = () => {
+      userMovedRef.current = true;
+    };
+    const options = { passive: true, capture: true };
+    document.addEventListener('wheel', mark, options);
+    document.addEventListener('pointerdown', mark, options);
+    document.addEventListener('keydown', mark, options);
+    document.addEventListener('touchstart', mark, options);
+    return () => {
+      document.removeEventListener('wheel', mark, options);
+      document.removeEventListener('pointerdown', mark, options);
+      document.removeEventListener('keydown', mark, options);
+      document.removeEventListener('touchstart', mark, options);
+    };
+  }, [scrollNode]);
+
+  // An offset is only real once its page has measured geometry, and it has to be re-applied whenever
+  // the layout changes underneath it: the page measurements and the default fit-width scale both land
+  // after the first attempt, and each of them moves the offset the jump aimed at. Comparing against the
+  // layout of the moment would therefore accept an arrival at a stale offset — a reopen lands a quarter
+  // of the way down at half the scale — so the anchor is re-applied until the layout goes quiet, and the
+  // reader's own input drops a resume outright: a resume is a courtesy, an explicit jump is not.
+  useLayoutEffect(() => {
+    const pending = pendingRef.current;
+    if (!pending || !scrollNode || known.length === 0) return;
+    if (pending.source === 'resume' && userMovedRef.current) {
+      stopAnchor();
+      return;
+    }
+    const anchor = { ...pending.anchor, page: clampPage(pending.anchor.page, known.length) };
+    scroll.applyAnchor(anchor);
+    if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+    pendingTimerRef.current = setTimeout(() => {
+      pendingTimerRef.current = 0;
+      pendingRef.current = null;
+      positionRef.current = scroll.anchorNow();
+    }, 700);
+  }, [layout, known.length, scroll, scrollNode, pendingEpoch, stopAnchor]);
+
+  useEffect(() => stopAnchor, [stopAnchor]);
+
+  // A viewport change re-derives the fit-width scale, and every offset in the stack moves with it, so the
+  // reader keeps a pixel position and loses the page they were on — a shorter layout even clamps them to
+  // the last page. The anchor from the previous commit is still the truthful one here, because layout
+  // effects run before the position snapshot is refreshed against the new layout.
+  useLayoutEffect(() => {
+    const previous = sizeRef.current;
+    sizeRef.current = { width: size.width, height: size.height };
+    if (previous.width <= 0 || size.width <= 0 || !scrollNode || known.length === 0) return;
+    if (Math.abs(previous.width - size.width) <= 1 && Math.abs(previous.height - size.height) <= 1) return;
+    const anchor = positionRef.current;
+    if (!anchor) return;
+    setPendingAnchor({ source: 'resize', anchor: { page: anchor.page, withinPage: anchor.withinPage } });
+  }, [size.width, size.height, scrollNode, known.length, setPendingAnchor]);
+
+  useEffect(() => {
+    if (scrollNode && known.length > 0) positionRef.current = scroll.anchorNow();
+  }, [scroll, scrollNode, known.length]);
+
+  useEffect(() => {
+    if (!documentId) return undefined;
+    // Writing on every frame would hammer IndexedDB, so the position lands once the reader settles.
+    const timer = setTimeout(() => {
+      savePositionNow(documentId);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [documentId, scroll, savePositionNow]);
+
+  useEffect(() => {
+    if (!documentId) return undefined;
+    return () => {
+      // Leaving mid-scroll means the debounce above never fires; flush what the reader was looking at.
+      savePositionNow(documentId);
+    };
+  }, [documentId, savePositionNow]);
+
+  const goToPage = useCallback(
+    (slot) => {
+      anchorRef.current = null;
+      const page = clampPage(slot, total || slot);
+      // A page with no geometry yet cannot be scrolled to, because the measured stack ends before it.
+      // Holding the jump keeps it alive until the measurement reaches that page instead of silently
+      // parking the reader at the bottom of whatever had been measured so far.
+      setPendingAnchor(page > known.length ? { source: 'jump', anchor: { page, withinPage: 0 } } : null);
+      scroll.scrollToPage(page);
+    },
+    [known.length, total, scroll, setPendingAnchor]
+  );
+
+  const handlePainted = useCallback(({ durationMs, capped }) => {
+    setPaint((current) => (current.capped === capped && Math.abs(current.ms - durationMs) < 15 ? current : { ms: durationMs, capped }));
+  }, []);
+
+  const handleCanvasReady = useCallback(({ pageNumber, canvas, width, height }) => {
+    if (!canvas) return;
+    renderedPagesRef.current.set(pageNumber, { number: pageNumber, canvas, width, height });
+  }, []);
+
+  useEffect(() => {
+    if (!onPagesReady) return;
+    const pages = Array.from(renderedPagesRef.current.values()).sort((a, b) => a.number - b.number);
+    onPagesReady(pages);
+  }, [onPagesReady, layout]);
+
+  // A page the reader added lands straight after the one on screen, so it is put where the writing is
+  // happening rather than at the far end of the document. A blank sheet takes the size of the page it
+  // lands beside, which keeps a note written on it lined up with the book; a document with nothing
+  // measured yet gets A4, the sheet every printer in the room can make.
+  const addBlankPage = useCallback(async () => {
+    const sheet = sheetList[currentPage - 1];
+    const metric = sheet ? order.metricOf(sheet, metrics) : null;
+    try {
+      const added = await order.addBlank({ at: currentPage, width: metric?.width || 595, height: metric?.height || 842 });
+      if (added) setFocusSlot(added.slot);
+    } catch {
+      // A store that refuses the write leaves the sequence exactly as it was.
+    }
+  }, [sheetList, currentPage, order, metrics]);
+
+  const addPicturePage = useCallback(
+    async (file) => {
+      try {
+        const picture = await readImageFile(file);
+        const added = await order.addImage({ file: picture.blob, width: picture.width, height: picture.height, at: currentPage });
+        if (added) setFocusSlot(added.slot);
+      } catch {
+        // A file the browser cannot read as a picture, or bytes the store will not keep, adds nothing.
+      }
+    },
+    [order, currentPage]
+  );
+
+  const addPdfPages = useCallback(
+    async ({ file, from, to }) => {
+      try {
+        const pages = await rasterizePdfPages({ file, from, to });
+        if (!pages || pages.length === 0) return;
+        const result = await order.insertPages({ pages, at: currentPage });
+        if (result) setFocusSlot(result.startSlot);
+      } catch {
+        // A file that cannot be rasterized or fails insertion adds nothing.
+      }
+    },
+    [order, currentPage]
+  );
+
+  // The jump is held until the sequence has been rebuilt around the new page, because the page count the
+  // jump is clamped against is still the one from before the insertion in the same tick.
+  useEffect(() => {
+    if (!focusSlot) return;
+    setFocusSlot(0);
+    goToPage(focusSlot);
+  }, [focusSlot, goToPage]);
+
+  const activeMatch = search.activeMatch;
+  const inkLabels = useMemo(
+    () => ({
+      delete: t('ink.delete'),
+      text: t('ink.text.label'),
+      textPlaceholder: t('ink.text.placeholder'),
+      needLine: t('ink.needLine'),
+    }),
+    [t]
+  );
+  useEffect(() => {
+    if (!activeMatch) return;
+    // A match is recorded against the page of the file it was found on, so the slot it now sits in has
+    // to be looked up before the reader can be taken there.
+    const slot = order.slotOf(activeMatch.pageNumber);
+    if (!slot) return;
+    if (slot < range.start || slot > range.end) goToPage(slot);
+  }, [activeMatch, order, range.start, range.end, goToPage]);
+
+  const toggleSearch = useCallback(() => {
+    setSearchOpen((open) => {
+      const next = !open;
+      if (next) requestAnimationFrame(() => searchInputRef.current?.focus());
+      return next;
+    });
+  }, []);
+
+  const toggleThumbs = useCallback(() => {
+    anchorRef.current = scroll.anchorNow();
+    setThumbsOpen((open) => !open);
+  }, [scroll]);
+
+  const toggleChrome = useCallback(() => setChromeVisible((visible) => !visible), []);
+
+  // The rail, the Delete key and the button that floats over a selection all ask for the same thing, so
+  // the item is looked up across the pages that are loaded instead of tracking where it was picked.
+  const deleteSelected = useCallback(() => {
+    const id = draw.selectedId;
+    if (!id) return false;
+    for (const [page, list] of Object.entries(ink.layers)) {
+      if ((list || []).some((item) => item.id === id)) {
+        ink.updatePage(Number(page), (items) => items.filter((item) => item.id !== id), { kind: 'delete' });
+        draw.clearSelection();
+        return true;
+      }
+    }
+    return false;
+  }, [draw, ink]);
+
+  usePdfKeyboard(
+    {
+      next: () => goToPage(clampPage(currentPage + 1, total)),
+      previous: () => goToPage(clampPage(currentPage - 1, total)),
+      scrollForward: () => scroll.scrollByViewport(1),
+      scrollBackward: () => scroll.scrollByViewport(-1),
+      first: () => goToPage(1),
+      last: () => goToPage(total),
+      zoomIn,
+      zoomOut,
+      actualSize,
+      fitWidth,
+      fitPage,
+      fullscreen: () => onFullscreenToggle?.(),
+      search: toggleSearch,
+      thumbnails: toggleThumbs,
+      chrome: toggleChrome,
+      undo: () => ink.undo(),
+      redo: () => ink.redo(),
+      tool: (name) => draw.setTool(name),
+      calculator: () => onCalculatorToggle?.(),
+      deleteSelected,
+      escape: () => {
+        if (searchOpen) {
+          setSearchOpen(false);
+          searchInputRef.current?.blur();
+          return;
+        }
+        if (draw.selectedId) draw.clearSelection();
+      },
+    },
+    { enabled: Boolean(blob) && !error, dir, sheetOnly: Boolean(boardOpen) }
+  );
+
+  useEffect(() => {
+    if (!scrollNode) return undefined;
+    const onWheel = (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      (event.deltaY < 0 ? zoomIn : zoomOut)();
+    };
+    scrollNode.addEventListener('wheel', onWheel, { passive: false });
+    return () => scrollNode.removeEventListener('wheel', onWheel);
+  }, [scrollNode, zoomIn, zoomOut]);
+
+  if (!blob) {
+    return (
+      <div className="pdf__viewer">
+        <div className="pdf__empty">
+          <EmptyState
+            icon="filePlus"
+            title={t('ws.empty.title')}
+            action={
+              <Button to="/open" variant="primary" icon="filePlus">
+                {t('ws.empty.cta')}
+              </Button>
+            }
+          >
+            {t('ws.empty.body')}
+          </EmptyState>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || status === DOC_STATUS.PASSWORD) {
+    const needsPassword = status === DOC_STATUS.PASSWORD;
+    const wrong = error?.code === DOC_ERROR.WRONG_PASSWORD;
+    return (
+      <div className="pdf__viewer">
+        <div className="pdf__notice">
+          {needsPassword ? (
+            <Notice tone="warn" title={t('pdf.password.title')}>
+              <p>{error?.attempted && wrong ? t('pdf.password.wrong') : t('pdf.password.body')}</p>
+              <form
+                className="pdf__password"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  reader.providePassword(passwordDraft);
+                }}
+              >
+                <label className="pdf__field">
+                  <span className="sr-only">{t('pdf.password.label')}</span>
+                  <input
+                    className="pdf__input"
+                    type="password"
+                    value={passwordDraft}
+                    autoComplete="off"
+                    aria-invalid={error?.attempted && wrong ? 'true' : undefined}
+                    onChange={(event) => setPasswordDraft(event.target.value)}
+                  />
+                </label>
+                <Button variant="primary" icon="check" type="submit" disabled={passwordDraft.length === 0}>
+                  {t('pdf.password.open')}
+                </Button>
+              </form>
+            </Notice>
+          ) : (
+            <Notice tone="error" title={error?.code === DOC_ERROR.CORRUPTED ? t('pdf.error.corrupt') : t('pdf.error.unsupported')}>
+              <p className="pdf__error-detail">{error?.message || t('pdf.error.unknown')}</p>
+              <div className="pdf__group">
+                <Button variant="outline" icon="refresh" onClick={reader.reload}>
+                  {t('common.retry')}
+                </Button>
+                <Button variant="ghost" icon="filePlus" to="/open">
+                  {t('ws.empty.cta')}
+                </Button>
+              </div>
+            </Notice>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const measureLabel =
+    reader.metricsSource === 'idb'
+      ? t('pdf.status.cached')
+      : reader.metricsComplete
+        ? `${tn(reader.measureMs)} ms`
+        : `${tn(known.length)} / ${tn(numPages || 0)}`;
+
+  return (
+    <div className="pdf__viewer" data-file={fileName || undefined}>
+      <PDFToolbar
+        zoom={{ scale: zoom.scale, percent: zoom.percent, fitMode: zoom.fitMode, zoomIn, zoomOut, fitWidth, fitPage, actualSize }}
+        search={search}
+        searchInputRef={searchInputRef}
+        searchOpen={searchOpen}
+        onToggleSearch={toggleSearch}
+        thumbsOpen={thumbsOpen}
+        onToggleThumbs={toggleThumbs}
+        chromeVisible={chromeVisible}
+        onToggleChrome={toggleChrome}
+        currentPage={currentPage}
+        numPages={total}
+        onPage={goToPage}
+        status={{ version, loadMs: reader.loadMs, measureLabel, paintMs: paint.ms, capped: paint.capped }}
+        busy={known.length === 0 || !order.ready}
+      />
+
+      <div className="pdf__stage">
+        {thumbsOpen ? (
+          <PageThumbnails
+            doc={doc}
+            sheets={sheetList}
+            metrics={ordered}
+            assetUrls={assetUrls}
+            currentPage={currentPage}
+            onSelect={goToPage}
+            limiter={limiterRef.current}
+            width={128}
+            canArrange={order.ready && !boardOpen}
+            arranged={order.arranged}
+            onMove={order.move}
+            onRotate={order.rotate}
+            onDuplicate={order.duplicate}
+            onRemove={order.remove}
+            onReset={order.reset}
+            onAddBlank={addBlankPage}
+            onAddImage={addPicturePage}
+            onAddPdf={addPdfPages}
+            selectedIndices={order.selectedIndices}
+            onToggleSelect={order.toggleSelect}
+            onSelectAll={order.selectAll}
+            onSelectNone={order.selectNone}
+            onCutSelected={order.cutSelected}
+            onPasteClipboard={order.pasteClipboard}
+            clipboardEmpty={!order.clipboard}
+            onSplitSheet={order.splitSheet}
+            onUndo={order.undo}
+            onRedo={order.redo}
+            canUndo={order.canUndo}
+            canRedo={order.canRedo}
+          />
+        ) : null}
+
+        <div className="pdf__scroll" ref={setScrollNode} tabIndex={0} aria-label={t('pdf.scroll.label')} data-active-page={currentPage}>
+          {status === DOC_STATUS.LOADING || status === DOC_STATUS.MEASURING ? (
+            <p className="pdf__busy">
+              {status === DOC_STATUS.LOADING
+                ? t('pdf.loading')
+                : t('pdf.measuring', { pages: `${tn(known.length)} / ${tn(numPages || 0)}` })}
+            </p>
+          ) : null}
+
+          <div className="pdf__stack" style={{ height: `${Math.round(layout.total)}px` }}>
+            {Array.from({ length: Math.max(0, range.end - range.start + 1) }, (_, offset) => {
+              const slot = range.start + offset;
+              const metric = known[slot - 1];
+              const sheet = sheetList[slot - 1];
+              const sourceMetric = sheet ? order.metricOf(sheet, metrics) : null;
+              if (!metric || !sheet || !sourceMetric) return null;
+              const kind = sheetKind(sheet);
+              return (
+                <div className="pdf__slot" key={slot} style={{ top: `${Math.round(layout.offsets[slot - 1])}px` }}>
+                  <PdfPageCanvas
+                    doc={doc}
+                    pageNumber={sheet.source}
+                    metric={metric}
+                    rotation={sheet.rotation}
+                    scale={zoom.scale}
+                    dpr={dpr}
+                    limiter={limiterRef.current}
+                    maxDevicePixels={DEFAULT_MAX_DEVICE_PIXELS}
+                    matches={kind === 'file' ? search.matchesForPage(sheet.source) : undefined}
+                    kind={kind}
+                    assetUrl={sheet.assetId ? assetUrls[sheet.assetId] || null : null}
+                    activeMatch={activeMatch}
+                    ariaLabel={t('pdf.page.aria', { page: tn(slot), total: tn(total) })}
+                    waitingLabel={t('pdf.page.painting')}
+                    errorLabel={t('pdf.page.failed')}
+                    retryLabel={t('common.retry')}
+                    onPainted={handlePainted}
+                    onCanvasReady={handleCanvasReady}
+                    overlay={
+                      <AnnotationLayer
+                        pageNumber={sheet.source}
+                        metric={sourceMetric}
+                        rotation={sheet.rotation}
+                        scale={zoom.scale}
+                        ink={ink}
+                        draw={draw}
+                        labels={inkLabels}
+                      />
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {ink.saveFailure ? (
+        <div className="pdf__notice">
+          <Notice tone="warn" title={t('ink.save.failed')}>
+            <div className="pdf__group">
+              <span>{t('ink.save.body', { page: tn(ink.saveFailure.pageNumber) })}</span>
+              <Button variant="outline" icon="refresh" onClick={ink.retrySave}>
+                {t('common.retry')}
+              </Button>
+            </div>
+          </Notice>
+        </div>
+      ) : null}
+
+      {!chromeVisible ? (
+        <Button
+          className="pdf__reveal"
+          variant="outline"
+          icon="chevronDown"
+          onClick={toggleChrome}
+          title={t('pdf.chrome.show')}
+          aria-label={t('pdf.chrome.show')}
+        >
+          {t('pdf.chrome.show')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}

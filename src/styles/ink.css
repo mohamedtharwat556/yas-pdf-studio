@@ -1,0 +1,520 @@
+/* Phase 03 ink: the SVG overlay that sits on a page, plus the rail controls that drive it. */
+
+.ink__layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.ink__svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  /* The overlay answers the pointer, so a stroke must never be read as a drag-select or a long-press
+     menu on a Windows touch screen. */
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: inherit;
+  cursor: crosshair;
+  /* A note is placed at its own x in page coordinates and the exporter writes it there too, so the
+     overlay keeps left-to-right anchoring whatever language the interface is speaking; the words inside a
+     note are still shaped by the script they are written in. */
+  direction: ltr;
+}
+
+.ink__layer[data-tool='select'] .ink__svg {
+  cursor: default;
+}
+
+.ink__layer[data-tool='text'] .ink__svg {
+  cursor: text;
+}
+
+.ink__layer[data-tool='eraser'] .ink__svg {
+  cursor: cell;
+}
+
+.ink__text {
+  font-family: var(--font-ui);
+  white-space: pre;
+  /* A note is placed by its own left edge, not by the interface's writing direction: without this pin,
+     switching the app to Arabic turns the SVG anchor into the run's right edge and the note slides off the
+     page — and the exported PDF, which lays text out the same way, would no longer match the screen. */
+  direction: ltr;
+}
+
+.ink__box {
+  fill: none;
+  stroke: var(--brand-blue);
+}
+
+.ink__handle {
+  fill: var(--surface-panel);
+  stroke: var(--brand-blue);
+}
+
+.ink__delete {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 1px solid var(--brand-blue);
+  border-radius: var(--radius-pill);
+  background: var(--surface-panel);
+  color: var(--brand-blue);
+  cursor: pointer;
+  z-index: 3;
+}
+
+.ink__delete:hover {
+  background: var(--brand-blue);
+  color: var(--surface-panel);
+}
+
+.ink__editor {
+  position: absolute;
+  z-index: 4;
+  min-inline-size: 90px;
+  max-inline-size: calc(100% - 4px);
+  padding: 2px 4px;
+  border: 1px dashed var(--brand-blue);
+  border-radius: var(--radius-xs);
+  background: var(--surface-panel);
+  font-family: var(--font-ui);
+  resize: none;
+  overflow: hidden;
+  /* The note grows with what is typed instead of scrolling inside a fixed box. */
+  field-sizing: content;
+}
+
+.ws__rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ws__rail-group--history {
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: var(--space-2);
+}
+
+.ws__swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.ws__swatch {
+  inline-size: 100%;
+  aspect-ratio: 1;
+  min-block-size: 22px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.ws__swatch[aria-pressed='true'] {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+.ws__swatch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ws__widths {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.ws__width {
+  display: grid;
+  place-items: center;
+  min-block-size: 28px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ws__width[aria-pressed='true'] {
+  background: var(--brand-blue-soft);
+  border-color: var(--brand-blue);
+}
+
+.ws__width-dot {
+  inline-size: 20px;
+  border-radius: var(--radius-pill);
+}
+
+.ws__width:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ws__sidebar-note--keys {
+  font-size: 0.66rem;
+  letter-spacing: 0.01em;
+}
+
+/* Phase 05: the geometry overlay — grid, snap marks, construction guides, aids — and the rail that drives
+   them. Nothing here is painted into the exported file; it is the scaffolding the teacher sees while the
+   shape is being made. */
+
+.ink__grid path {
+  fill: none;
+  stroke: #9fb3c8;
+  stroke-width: 0.6;
+  opacity: 0.45;
+}
+
+.ink__reference {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-dasharray: 6 4;
+  opacity: 0.55;
+}
+
+.ink__vertex {
+  fill: var(--surface-panel);
+  stroke: var(--brand-blue);
+  stroke-width: 1.5;
+}
+
+.ink__snap {
+  fill: none;
+  stroke: var(--brand-accent);
+  stroke-width: 2;
+}
+
+/* Each kind of catch reads differently: a corner is a ring, a crossing is a diamond, the middle of a
+   segment is a bar. A teacher glancing at the board sees what the magnet took hold of. */
+.ink__snap--intersection {
+  stroke: var(--state-supported);
+  stroke-dasharray: 3 2;
+}
+
+.ink__snap--midpoint {
+  stroke: var(--state-attention);
+  stroke-dasharray: 2 2;
+}
+
+.ink__snap--center {
+  stroke-dasharray: 1 3;
+}
+
+.ink__snap--direction {
+  stroke-dasharray: 5 3;
+}
+
+.ink__angle {
+  font-family: var(--font-ui);
+  direction: ltr;
+  /* The number belongs to the drawing, not to the page's prose: a student must not be able to drag-select
+     it out of the shape it labels. */
+  user-select: none;
+}
+
+.ink__plot-text {
+  font-family: var(--font-ui);
+  direction: ltr;
+  user-select: none;
+}
+
+.ink__notice {
+  position: absolute;
+  z-index: 5;
+  max-inline-size: min(280px, 90%);
+  padding: 4px 10px;
+  border: 1px solid var(--border-brand);
+  border-radius: var(--radius-pill);
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue-strong);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.ink__aid-body {
+  fill: rgba(255, 255, 255, 0.72);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.ink__aid-tick {
+  stroke: var(--text-secondary);
+  stroke-width: 0.7;
+}
+
+.ink__aid-tick--medium {
+  stroke-width: 0.9;
+}
+
+.ink__aid-tick--major {
+  stroke: var(--text-primary);
+  stroke-width: 1.1;
+}
+
+.ink__aid-label {
+  font-family: var(--font-ui);
+  font-size: 7px;
+  fill: var(--text-secondary);
+  direction: ltr;
+  user-select: none;
+}
+
+.ink__aid-pivot {
+  fill: var(--brand-blue);
+}
+
+.ink__aid {
+  cursor: move;
+}
+
+.ink__aid-grab {
+  fill: transparent;
+}
+
+.ink__aid--static {
+  /* The ruler lies over the page the way a real one does: when a pen tool is in hand the aid must not
+     answer the pointer, or a stroke started beside it would move the plastic instead of the ink. */
+  pointer-events: none;
+}
+
+.ink__aid--dragging .ink__aid-body {
+  fill: rgba(232, 240, 248, 0.85);
+}
+
+.ink__aid-rotator {
+  cursor: grab;
+}
+
+.ink__aid-rotator line {
+  stroke: var(--brand-blue);
+  stroke-width: 1.2;
+}
+
+.ink__aid-handle {
+  fill: var(--brand-blue);
+}
+
+.ink__layer[data-tool='ruler'] .ink__svg,
+.ink__layer[data-tool='protractor'] .ink__svg {
+  cursor: move;
+}
+
+.ws__sidebar-label--group {
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: var(--space-2);
+}
+
+.ws__rail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.ws__rail-tile,
+.ws__rail-toggle {
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ws__rail-tile:hover:not(:disabled),
+.ws__rail-toggle:hover:not(:disabled) {
+  background: var(--brand-blue-soft);
+}
+
+.ws__rail-tile[aria-pressed='true'],
+.ws__rail-toggle[aria-pressed='true'] {
+  background: var(--brand-blue-soft);
+  border-color: var(--brand-blue);
+  color: var(--brand-blue-strong);
+}
+
+.ws__rail-tile:disabled,
+.ws__rail-toggle:disabled,
+.ws__rail-step:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ws__rail-tile .ws__rail-caption,
+.ws__rail-toggle .ws__rail-caption {
+  font-size: 0.62rem;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.ws__rail-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ws__rail-step {
+  inline-size: 30px;
+  min-block-size: 30px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-panel);
+  color: var(--brand-blue-strong);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ws__rail-step:hover:not(:disabled) {
+  background: var(--brand-blue-soft);
+}
+
+.ws__rail-value {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+
+.ws__rail-value .ws__rail-caption {
+  font-weight: 400;
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-align: center;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+@media (max-width: 900px) {
+  .ws__rail-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ws__rail-group--history {
+    border-block-start: none;
+    padding-block-start: 0;
+    border-inline-start: 1px solid var(--border-subtle);
+    padding-inline-start: var(--space-2);
+  }
+
+  .ws__swatches,
+  .ws__widths {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(22px, 1fr);
+  }
+
+  /* The rail is a strip now, so the geometry tiles stop sharing two columns and join the wrap instead. */
+  .ws__rail-grid {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .ws__rail-tile,
+  .ws__rail-toggle {
+    inline-size: auto;
+    min-inline-size: var(--touch-size);
+  }
+
+  .ws__rail-row {
+    flex: 0 0 auto;
+  }
+
+  .ws__sidebar-label--group {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .ws__rail-tile .ws__rail-caption,
+  .ws__rail-toggle .ws__rail-caption {
+    display: none;
+  }
+
+  .ws__rail-tile,
+  .ws__rail-toggle {
+    flex: none;
+    padding-inline: 6px;
+  }
+}
+
+/* Phase C: the presentation tools. A light, a ring of light and a shade — pointing at the sheet rather than
+   marking it, so none of these rules can leave a trace in anything the teacher saves. */
+.ink__laser-dot {
+  fill: #ff3b30;
+}
+
+.ink__laser-halo {
+  fill: rgba(255, 59, 48, 0.3);
+}
+
+.ink__spot-dim {
+  fill: rgba(6, 14, 24, 0.62);
+}
+
+.ink__spot-ring {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 2;
+}
+
+.ink__curtain-shade {
+  fill: rgba(6, 14, 24, 0.84);
+}
+
+.ink__curtain-edge {
+  stroke: var(--brand-accent);
+  stroke-width: 2;
+}
+
+.ink__curtain-grab {
+  fill: var(--brand-accent);
+  opacity: 0.9;
+}
+
+/* The beam replaces the pointer on the two tools that follow it, and the curtain reads as something pulled
+   up and down rather than clicked. */
+.ink__layer[data-tool='laser'] .ink__svg,
+.ink__layer[data-tool='spotlight'] .ink__svg {
+  cursor: none;
+}
+
+.ink__layer[data-tool='curtain'] .ink__svg {
+  cursor: ns-resize;
+}
+
+/* The picked tool must be readable from the back of a classroom, so it carries a solid accent bar as well as
+   the tint: a wash of colour alone disappears on a projector that has lost its contrast. */
+.ws__rail-btn[aria-pressed='true'],
+.ws__rail-tile[aria-pressed='true'] {
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--brand-blue);
+}
+
+[dir='rtl'] .ws__rail-btn[aria-pressed='true'],
+[dir='rtl'] .ws__rail-tile[aria-pressed='true'] {
+  box-shadow: inset -3px 0 0 var(--brand-blue);
+}

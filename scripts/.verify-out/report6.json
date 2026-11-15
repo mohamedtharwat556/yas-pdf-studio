@@ -1,0 +1,58 @@
+{
+  "swCleared": {
+    "unregistered": 1,
+    "caches": 1
+  },
+  "imported": "dispatched",
+  "importToInfoMs": 436,
+  "importSummary": {
+    "text": "Added to local library stress-1000p.pdf Blob storage in IndexedDB Page 1,000 704 KB · application/pdf · 4 Nov 2026, 16:22 Pages 1,000 Title YAS Phase 02 - 1000 page document Creator scripts/make-test-pdfs.mjs Producer ge",
+    "buttons": [
+      "Open in workspace"
+    ]
+  },
+  "openClick": "Open in workspace",
+  "route": "/workspace/doc_2fea3855-25fe-45e0-9ad2-23ef71673e0f",
+  "searchField": "submitted",
+  "churn": {
+    "active": "201",
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 259 ms geometry: 1,746 ms last page: 78 ms"
+  },
+  "exceptionsDuringSteady": 0,
+  "blank": [],
+  "phases": {
+    "pdf__page--done": 6
+  },
+  "thumbs": {
+    "idle": 422,
+    "ready": 50,
+    "none": 528
+  },
+  "search": "Search Searching… 222 / 1,000 pages",
+  "marks": 0,
+  "geometryFinishedMs": 48,
+  "settledStatus": "PDF.js 4.10.38 pages: 1,000 open: 259 ms geometry: 1,746 ms last page: 134 ms",
+  "settledSearch": "Search Searching… 245 / 1,000 pages",
+  "settledBlank": [],
+  "leftAt": {
+    "active": "201",
+    "top": 308841
+  },
+  "reopenNav": "Recent",
+  "reopenPath1": {
+    "path": "/recent",
+    "rows": 1
+  },
+  "reopenCard": "Workspace",
+  "afterReopen": {
+    "path": "/workspace/doc_2fea3855-25fe-45e0-9ad2-23ef71673e0f",
+    "done": 3,
+    "active": "1",
+    "top": 0,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 550 ms geometry: cached last page: 25 ms",
+    "blank": 0
+  },
+  "exceptionCount": 0,
+  "workerDestroyed": [],
+  "allExceptions": []
+}

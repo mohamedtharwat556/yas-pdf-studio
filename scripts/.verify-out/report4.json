@@ -1,0 +1,51 @@
+{
+  "statusBefore": "PDF.js 4.10.38 pages: 1,000 open: 736 ms geometry: 512 / 1,000 last page: 20 ms",
+  "geometryCached": "timeout waiting for geometry cached",
+  "stress": {
+    "iterations": 16,
+    "active": "948"
+  },
+  "searchWait": "timeout waiting for search marks",
+  "search": {
+    "marks": 0
+  },
+  "stress2": {
+    "active": "947",
+    "done": 4
+  },
+  "blankDoneCanvases": [],
+  "failedCanvases": [],
+  "phaseCounts": {
+    "pdf__page--done": 5
+  },
+  "thumbStates": {
+    "idle": 829,
+    "none": 116,
+    "ready": 55
+  },
+  "exitSpike": true,
+  "teardown": {
+    "button": {
+      "x": 42,
+      "y": 38,
+      "label": "Home"
+    },
+    "path": "/"
+  },
+  "signals": {
+    "unhandled": [],
+    "error": []
+  },
+  "teardownWorkerDestroyed": 1,
+  "reopenBlank": [],
+  "workerDestroyedCount": 2,
+  "pageProxyErrors": 0,
+  "cdpExceptions": [
+    {
+      "message": "Error: Worker was destroyed"
+    },
+    {
+      "message": "Error: Worker was destroyed"
+    }
+  ]
+}

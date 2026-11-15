@@ -1,0 +1,98 @@
+{
+  "origin": "http://localhost:4173",
+  "langToggle": true,
+  "rtlChrome": {
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "rtlOpen": {
+    "dir": "rtl",
+    "lang": "ar",
+    "docOver": 0,
+    "railOver": 0,
+    "active": 1,
+    "slots": 3,
+    "pageLeft": 45,
+    "viewport": 1440,
+    "heading": "PDF.js 4.10.38 صفحة: 100 الفتح: 167 ms الهندسة: 40 ms آخر صفحة: 18 ms"
+  },
+  "rtlForward": 2,
+  "rtlBack": 1,
+  "rtlLeftAt": {
+    "dir": "rtl",
+    "lang": "ar",
+    "docOver": 0,
+    "railOver": 0,
+    "active": 60,
+    "slots": 5,
+    "pageLeft": 45,
+    "viewport": 1440,
+    "heading": "PDF.js 4.10.38 صفحة: 100 الفتح: 167 ms الهندسة: 40 ms آخر صفحة: 21 ms"
+  },
+  "rtlAfterReload": {
+    "dir": "rtl",
+    "lang": "ar",
+    "docOver": 0,
+    "railOver": 0,
+    "active": 60,
+    "slots": 5,
+    "pageLeft": 45,
+    "viewport": 1440,
+    "heading": "PDF.js 4.10.38 صفحة: 100 الفتح: 125 ms الهندسة: مخزَّنة آخر صفحة: 22 ms"
+  },
+  "rtlStored": [
+    {
+      "documentId": "doc_ac2c3806-7009-43a8-af99-21a97012e486",
+      "page": 60,
+      "withinPage": 0.00002072027444073926,
+      "savedAt": 1793860638186
+    }
+  ],
+  "rtlNarrow": {
+    "dir": "rtl",
+    "lang": "ar",
+    "docOver": 0,
+    "railOver": 0,
+    "active": 60,
+    "slots": 5,
+    "pageLeft": 30,
+    "viewport": 390,
+    "heading": "PDF.js 4.10.38 صفحة: 100 الفتح: 125 ms الهندسة: مخزَّنة آخر صفحة: 7 ms"
+  },
+  "sw": {
+    "scope": "http://localhost:4173/",
+    "cacheNames": [
+      "workbox-precache-v2-http://localhost:4173/"
+    ],
+    "entries": [
+      {
+        "name": "workbox-precache-v2-http://localhost:4173/",
+        "count": 43
+      }
+    ]
+  },
+  "offlinePaintMs": 1,
+  "offline": {
+    "dir": "rtl",
+    "lang": "ar",
+    "docOver": 0,
+    "railOver": 0,
+    "active": 60,
+    "slots": 5,
+    "pageLeft": 45,
+    "viewport": 1440,
+    "heading": "PDF.js 4.10.38 صفحة: 100 الفتح: 162 ms الهندسة: مخزَّنة آخر صفحة: 7 ms",
+    "onLine": false,
+    "url": "/workspace/doc_ac2c3806-7009-43a8-af99-21a97012e486",
+    "notices": [],
+    "resumeActive": 60
+  },
+  "offlineNewExceptions": [],
+  "offlineRecent": {
+    "loaded": true,
+    "rows": 1,
+    "title": "YAS PDF Studio"
+  },
+  "exceptionCount": 0,
+  "exceptions": []
+}

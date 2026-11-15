@@ -1,0 +1,74 @@
+{
+  "freshOpen": {
+    "active": 1,
+    "top": 0,
+    "shown": "1",
+    "done": 3
+  },
+  "positionsAfterFreshOpen": [],
+  "leftAt": {
+    "active": 14,
+    "top": 23380,
+    "shown": "14",
+    "done": 5
+  },
+  "storedRow": [
+    {
+      "key": "position:doc_92ad8873-fe03-478d-8018-f1cc1fbb0c20",
+      "value": {
+        "documentId": "doc_92ad8873-fe03-478d-8018-f1cc1fbb0c20",
+        "page": 14,
+        "withinPage": 0,
+        "savedAt": 1793860186681
+      }
+    }
+  ],
+  "recentRows": 1,
+  "afterReopen": {
+    "active": 14,
+    "top": 23380,
+    "shown": "14",
+    "done": 5
+  },
+  "afterReload": {
+    "active": 14,
+    "top": 23380,
+    "shown": "14",
+    "done": 5
+  },
+  "afterTopScroll": {
+    "active": 1,
+    "top": 0,
+    "shown": "1",
+    "done": 3
+  },
+  "topStored": [
+    {
+      "key": "position:doc_92ad8873-fe03-478d-8018-f1cc1fbb0c20",
+      "value": {
+        "documentId": "doc_92ad8873-fe03-478d-8018-f1cc1fbb0c20",
+        "page": 1,
+        "withinPage": 0,
+        "savedAt": 1793860194222
+      }
+    }
+  ],
+  "afterTopReload": {
+    "active": 1,
+    "top": 0,
+    "shown": "1",
+    "done": 3
+  },
+  "deleteDone": {
+    "clicked": "",
+    "rowsLeft": 0,
+    "empty": true
+  },
+  "afterDeleteLibrary": {
+    "documents": [],
+    "settingsKeys": []
+  },
+  "positionsAfterDelete": [],
+  "exceptionCount": 0,
+  "exceptions": []
+}

@@ -1,0 +1,270 @@
+{
+  "origin": "http://localhost:5199",
+  "file": "test-1000p.pdf",
+  "targetPage": 700,
+  "freshOpen": {
+    "active": 1,
+    "top": 0,
+    "shown": "1",
+    "done": 3,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 350 ms geometry: 342 / 1,000 last page: 15 ms"
+  },
+  "positionsAfterFreshOpen": [],
+  "measureMs": 409,
+  "settledBeforeJump": {
+    "active": 1,
+    "top": 0,
+    "shown": "1",
+    "done": 3,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 350 ms geometry: 698 ms last page: 15 ms"
+  },
+  "leftAt": {
+    "active": 700,
+    "top": 1257133,
+    "shown": "700",
+    "done": 5,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 350 ms geometry: 698 ms last page: 8 ms"
+  },
+  "leftBlank": [],
+  "storedRow": [
+    {
+      "documentId": "doc_7fbb296b-544a-407e-9c12-21f72f35e7a7",
+      "page": 700,
+      "withinPage": 0,
+      "savedAt": 1793860333055
+    }
+  ],
+  "reopenNav": true,
+  "reopenTrajectory": [
+    [
+      8.9,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      9.3,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      9.7,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      10.1,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      10.5,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      10.9,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      11.3,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      11.7,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      12.1,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      12.6,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      13,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      13.4,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      13.8,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      14.2,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      14.6,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      15,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      15.4,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      15.8,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      16.2,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      16.6,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      17,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      17.4,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      17.8,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ],
+    [
+      18.2,
+      700,
+      1257133,
+      1798492,
+      655,
+      " 237 ms geometry: cached last page: 9 ms"
+    ]
+  ],
+  "afterReopen": {
+    "active": 700,
+    "top": 1257133,
+    "shown": "700",
+    "done": 5,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 237 ms geometry: cached last page: 9 ms"
+  },
+  "storedAfterReopen": [
+    {
+      "documentId": "doc_7fbb296b-544a-407e-9c12-21f72f35e7a7",
+      "page": 700,
+      "withinPage": 0,
+      "savedAt": 1793860333055
+    }
+  ],
+  "reopenBlank": [],
+  "afterReload": {
+    "active": 700,
+    "top": 1257133,
+    "shown": "700",
+    "done": 5,
+    "status": "PDF.js 4.10.38 pages: 1,000 open: 273 ms geometry: cached last page: 11 ms"
+  },
+  "reloadBlank": [],
+  "stillStored": [
+    {
+      "documentId": "doc_7fbb296b-544a-407e-9c12-21f72f35e7a7",
+      "page": 700,
+      "withinPage": 0,
+      "savedAt": 1793860333055
+    }
+  ],
+  "exceptionCount": 3,
+  "exceptions": [
+    "Error: Worker was destroyed",
+    "Error: Worker was destroyed",
+    "Error: Worker was destroyed"
+  ]
+}

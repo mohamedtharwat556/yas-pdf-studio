@@ -1,0 +1,579 @@
+/* The scientific panel is a column beside the sheet, not a dialog over it: a teacher reads the worksheet
+   while typing, so the page must stay visible. Everything scrolls vertically inside the panel and nothing
+   scrolls sideways — a number cut in half is worse than a number wrapped. */
+.calc {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.calc__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.calc__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The panel is a rail, not a dialog, so its own width — never the window's — decides where a row has to
+   break. A viewport media query is wrong here: on a 1440px desktop the rail is still only 268px wide, and an
+   answer squeezed beside two buttons falls apart one character per line. */
+.calc {
+  container-type: inline-size;
+}
+
+.calc__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.calc__tab {
+  min-block-size: calc(var(--touch-size) * 0.72);
+  padding: var(--space-2) var(--space-1);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.calc__tab[aria-pressed='true'] {
+  color: var(--text-on-brand);
+  background: var(--surface-brand);
+  border-color: var(--border-brand);
+}
+
+.calc__body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+  min-height: 0;
+  padding-inline-end: var(--space-1);
+}
+
+.calc__page {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- the calculator */
+
+/* The panel holds a machine, not a form: a dark body with the display sunk into the top and the keys beneath
+   it, the way the calculator on the teacher's desk is laid out. The machine's own colours are declared here
+   and nowhere else, so the rest of the workspace keeps the plain panel palette. */
+.calc__machine {
+  --lcd-face: linear-gradient(180deg, #cbd5bd, #b4c0a6);
+  --lcd-ink: #1e2a17;
+  --lcd-ink-dim: #4c5a42;
+  --lcd-error: #8a1d1d;
+
+  --calc-body: #33383f;
+  --calc-body-edge: #1d2126;
+  --key-bg: #4b515a;
+  --key-ink: #f2f5f8;
+  --key-num-bg: #e3e7ec;
+  --key-num-ink: #16202b;
+  --key-op-bg: #3c4a5a;
+  --key-nav-bg: #3a4048;
+  --key-shift: #f0a52a;
+  --key-shift-ink: #241a05;
+  --key-equals: #1b6bb3;
+  --key-del: #5c6068;
+  --key-ac: #8c3b3b;
+  --key-ring: #ffd166;
+
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: 24rem;
+  margin-inline: auto;
+  padding: var(--space-3);
+  background: var(--calc-body);
+  border: 1px solid var(--calc-body-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+/* The display is a window in the body, so the light comes from inside it rather than from the panel behind. */
+.lcd {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--lcd-face);
+  border: 2px solid #6d7563;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.lcd:focus-within {
+  border-color: var(--key-shift);
+}
+
+.lcd__status {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* The three flags sit on the display the way the machine prints them: SHIFT, the angle unit, and whether a
+   number is being held. A flag that is off stays visible but faint, which is how a real LCD reads. */
+.lcd__flag {
+  color: var(--lcd-ink-dim);
+  opacity: 0.3;
+}
+
+.lcd__flag--on {
+  color: var(--lcd-ink);
+  opacity: 1;
+}
+
+.lcd__input {
+  font: inherit;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1.15rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+  color: var(--lcd-ink);
+  caret-color: var(--lcd-ink);
+  background: transparent;
+  border: 0;
+}
+
+.lcd__input:focus {
+  outline: none;
+}
+
+.lcd__input::placeholder {
+  color: var(--lcd-ink-dim);
+  opacity: 0.7;
+}
+
+.lcd__answer {
+  margin: 0;
+  padding-block-start: 2px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-align: end;
+  color: var(--lcd-ink);
+  border-block-start: 1px solid rgba(30, 42, 23, 0.25);
+  min-block-size: 1.6em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.lcd__answer--error {
+  color: var(--lcd-error);
+}
+
+.calc__output--error {
+  color: var(--state-unsupported);
+  background: var(--state-unsupported-bg);
+}
+
+.calc__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.calc__row--actions {
+  justify-content: flex-end;
+}
+
+.calc__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.calc__field select {
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  min-block-size: calc(var(--touch-size) * 0.6);
+}
+
+/* Five across, in four blocks: the SHIFT and replay keys, the functions, then the digits with the operators
+   beside them. The keys are square enough for a thumb on a tablet propped on a desk, and the wide = ends the
+   bottom row the way the machine that was copied ends it. */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.keypad__key {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  font: inherit;
+  font-weight: 700;
+  min-block-size: calc(var(--touch-size) * 0.8);
+  padding: 2px var(--space-1);
+  color: var(--key-ink);
+  background: var(--key-bg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-block-end-color: rgba(0, 0, 0, 0.45);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.keypad__key:active {
+  transform: translateY(1px);
+}
+
+.keypad__key:focus-visible {
+  outline: 3px solid var(--key-ring);
+  outline-offset: 1px;
+}
+
+/* The second function is printed over its key in orange, faint until SHIFT turns it on — the same promise the
+   machine makes: what is written above the key is what the key will do next. */
+.keypad__legend {
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--key-shift);
+  opacity: 0.5;
+  min-block-size: 0.7em;
+}
+
+.keypad--shift .keypad__legend {
+  opacity: 1;
+}
+
+.keypad__label {
+  font-size: 0.92rem;
+  line-height: 1.1;
+}
+
+.keypad__key[data-tone='num'] {
+  color: var(--key-num-ink);
+  background: var(--key-num-bg);
+  border-color: rgba(0, 0, 0, 0.25);
+}
+
+.keypad__key[data-tone='op'] {
+  background: var(--key-op-bg);
+}
+
+.keypad__key[data-tone='nav'] {
+  background: var(--key-nav-bg);
+}
+
+.keypad__key[data-tone='shift'] {
+  color: var(--key-shift-ink);
+  background: var(--key-shift);
+}
+
+.keypad__key[data-tone='shift'][aria-pressed='true'] {
+  box-shadow: 0 0 0 3px rgba(240, 165, 42, 0.45);
+}
+
+.keypad__key[data-tone='equals'] {
+  color: #ffffff;
+  background: var(--key-equals);
+}
+
+.keypad__key[data-tone='del'] {
+  background: var(--key-del);
+}
+
+.keypad__key[data-tone='ac'] {
+  color: #ffffff;
+  background: var(--key-ac);
+}
+
+.calc__history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.calc__history button {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  font: inherit;
+  font-size: 0.84rem;
+  padding: var(--space-2);
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-block-start: 1px solid var(--border-subtle);
+  cursor: pointer;
+  text-align: start;
+}
+
+.calc__history b {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.calc__history span {
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- the blocks */
+
+.calc__block {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.calc__block legend {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding-inline: var(--space-1);
+}
+
+.calc__note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.calc__number {
+  font: inherit;
+  inline-size: 5.5rem;
+  min-inline-size: 0;
+  padding: var(--space-2);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text-primary);
+}
+
+.calc__number--wide {
+  inline-size: auto;
+  flex: 1 1 4rem;
+  min-inline-size: 3.5rem;
+}
+
+.calc__op,
+.calc__static {
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.calc__fracs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* A fraction is written one number over another with a rule between them, which is why the two boxes are a
+   column and not a row: a child who reads the panel has to meet the same shape as the worksheet. */
+.calc__frac {
+  display: inline-grid;
+  grid-template-rows: auto auto auto;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.calc__frac-box {
+  font: inherit;
+  inline-size: 4.5rem;
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text-primary);
+}
+
+.calc__frac-rule {
+  inline-size: 4.5rem;
+  block-size: 2px;
+  background: var(--text-primary);
+  border-radius: var(--radius-pill);
+}
+
+.calc__operator {
+  font: inherit;
+  font-size: 1.1rem;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text-primary);
+}
+
+.calc__slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.calc__slot {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.calc__slot input {
+  font: inherit;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text-primary);
+}
+
+.calc__result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.calc__output {
+  font-size: 0.92rem;
+  font-weight: 650;
+  padding: var(--space-2);
+  background: var(--brand-blue-soft);
+  border-radius: var(--radius-xs);
+  min-block-size: 2.2rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.calc__dims {
+  min-width: 0;
+}
+
+.calc__dims .segmented {
+  flex-wrap: wrap;
+}
+
+.calc select {
+  font: inherit;
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text-primary);
+}
+
+/* The rail is narrower than the window it sits beside, so the answer row breaks by the panel's own width:
+   the line gets the whole row and the two buttons share the one under it. */
+@container (max-width: 24rem) {
+  .calc__result {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .calc__output {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A narrow rail is narrower than the machine's own body, so the keys give up their label size before they give
+   up their shape: five columns always stay five columns, because a keypad that reflows is not a keypad. */
+@container (max-width: 21rem) {
+  .keypad__label {
+    font-size: 0.78rem;
+  }
+
+  .keypad__legend {
+    font-size: 0.52rem;
+  }
+}
+
+/* High contrast repaints the machine in black and white: the display loses its tint and every key keeps its
+   meaning through weight and outline instead of through colour. */
+html[data-contrast='high'] .calc__machine {
+  --lcd-face: #ffffff;
+  --lcd-ink: #000000;
+  --lcd-ink-dim: #444444;
+  --lcd-error: #7a1d1d;
+  --calc-body: #ffffff;
+  --calc-body-edge: #000000;
+  --key-bg: #f0f0f0;
+  --key-ink: #000000;
+  --key-num-bg: #ffffff;
+  --key-num-ink: #000000;
+  --key-op-bg: #e4e4e4;
+  --key-nav-bg: #e4e4e4;
+  --key-del: #dcdcdc;
+  --key-ac: #7a1d1d;
+  --key-equals: #0b3a63;
+  --key-ring: #0b3a63;
+
+  border-width: 2px;
+}
+
+html[data-contrast='high'] .lcd,
+html[data-contrast='high'] .keypad__key {
+  border-color: #000000;
+  box-shadow: none;
+}

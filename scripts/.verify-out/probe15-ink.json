@@ -1,0 +1,643 @@
+{
+ "origin": "http://localhost:4174",
+ "view": {
+  "width": 1440,
+  "height": 1000
+ },
+ "steps": [
+  {
+   "name": "all nine drawing tools are enabled",
+   "ok": true,
+   "detail": {
+    "tools": 9,
+    "toolsDisabled": 0,
+    "historyDisabled": 2,
+    "swatches": 6,
+    "widths": 4,
+    "groups": 2
+   }
+  },
+  {
+   "name": "undo and redo start disabled on a fresh session",
+   "ok": true,
+   "detail": {
+    "tools": 9,
+    "toolsDisabled": 0,
+    "historyDisabled": 2,
+    "swatches": 6,
+    "widths": 4,
+    "groups": 2
+   }
+  },
+  {
+   "name": "palette offers six colours and four thicknesses",
+   "ok": true,
+   "detail": {
+    "tools": 9,
+    "toolsDisabled": 0,
+    "historyDisabled": 2,
+    "swatches": 6,
+    "widths": 4,
+    "groups": 2
+   }
+  },
+  {
+   "name": "picking the pen presses exactly one rail button",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "name": "the pen leaves one smoothed stroke",
+   "ok": true,
+   "detail": {
+    "items": 1,
+    "d": "M 70.31 82.78 Q 120.08 123.05 135.01 133.64 Q 149.95 144.23 169.86 155.32 Q 189.77 166.4 204.71 171.92 Q 219.64 177.44 234.57 180.4 Q 249.5 183.36 269.41 183.58 Q 289.33 183.8 304.26 181.69 Q 319.19 179.57 344.08 173.57 L 368.97 167.57",
+    "q": 7,
+    "stroke": "#111111",
+    "width": "3"
+   }
+  },
+  {
+   "name": "the painted page changed on screen",
+   "ok": true,
+   "detail": {
+    "beforePen": "c66d63f8be11",
+    "afterPen": "c42eae98b9cd"
+   }
+  },
+  {
+   "name": "the stroke is written to IndexedDB",
+   "ok": true,
+   "detail": {
+    "page": 1,
+    "keys": [
+     "id",
+     "tool",
+     "pageNumber",
+     "color",
+     "width",
+     "opacity",
+     "points",
+     "createdAt"
+    ],
+    "items": [
+     {
+      "id": "ink_d48f1137-15b1-48de-8bdb-3f996063c3d3",
+      "tool": "pen",
+      "points": 9,
+      "text": null,
+      "color": "#111111",
+      "width": 3,
+      "opacity": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "stored items carry no internal marker",
+   "ok": true,
+   "detail": [
+    "id",
+    "tool",
+    "pageNumber",
+    "color",
+    "width",
+    "opacity",
+    "points",
+    "createdAt"
+   ]
+  },
+  {
+   "name": "the highlighter paints a translucent multiply band",
+   "ok": true,
+   "detail": {
+    "items": 2,
+    "opacity": "0.4",
+    "blend": "multiply",
+    "cap": "butt",
+    "width": "12"
+   }
+  },
+  {
+   "name": "the line tool makes a two-point straight path",
+   "ok": true,
+   "detail": {
+    "items": 3,
+    "d": "M 420 40 L 560 140",
+    "straight": true,
+    "q": 0
+   }
+  },
+  {
+   "name": "the rectangle drags out an open box",
+   "ok": true,
+   "detail": {
+    "items": 4,
+    "x": "40",
+    "y": "380",
+    "w": "160",
+    "h": "100",
+    "fill": "none"
+   }
+  },
+  {
+   "name": "shift squares the rectangle",
+   "ok": true,
+   "detail": {
+    "count": 2,
+    "w": 180,
+    "h": 180
+   }
+  },
+  {
+   "name": "ellipse and arrow both commit",
+   "ok": true,
+   "detail": {
+    "items": 7,
+    "ellipses": 1,
+    "arrowGroups": 1,
+    "arrowPaths": 2
+   }
+  },
+  {
+   "name": "the text tool opens an editor on the page",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "name": "escape cancels a note without saving it",
+   "ok": true,
+   "detail": {
+    "editor": false,
+    "tags": [
+     "path",
+     "path",
+     "path",
+     "rect",
+     "rect",
+     "ellipse",
+     "g"
+    ]
+   }
+  },
+  {
+   "name": "the Arabic note is painted as ink",
+   "ok": true,
+   "detail": {
+    "items": 8,
+    "spans": 1,
+    "fill": "#111111",
+    "lines": [
+     "لاحظ القلم هنا"
+    ],
+    "dir": null
+   }
+  },
+  {
+   "name": "tapping ink selects it with four handles and a delete chip",
+   "ok": true,
+   "detail": {
+    "box": true,
+    "handles": 4,
+    "chip": true,
+    "action": "none"
+   }
+  },
+  {
+   "name": "a live selection stops the page from scrolling under a finger",
+   "ok": true,
+   "detail": {
+    "box": true,
+    "handles": 4,
+    "chip": true,
+    "action": "none"
+   }
+  },
+  {
+   "name": "dragging the selection moves the stroke",
+   "ok": true,
+   "detail": {
+    "geomBefore": [
+     70.31,
+     82.78
+    ],
+    "geomAfter": [
+     70.31,
+     164.08
+    ]
+   }
+  },
+  {
+   "name": "a move leaves the item count alone",
+   "ok": true,
+   "detail": {
+    "count": 8
+   }
+  },
+  {
+   "name": "a corner handle resizes the stroke",
+   "ok": true,
+   "detail": {
+    "sizeBefore": {
+     "w": 270,
+     "h": 100
+    },
+    "sizeAfter": {
+     "w": 374,
+     "h": 147
+    }
+   }
+  },
+  {
+   "name": "undo becomes available after editing",
+   "ok": true,
+   "detail": {
+    "undoable": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "name": "undo walks the whole session back to an empty page",
+   "ok": true,
+   "detail": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "undo is monotonic: one step per gesture, never two",
+   "ok": true,
+   "detail": [
+    8,
+    8,
+    8,
+    7,
+    6,
+    5,
+    4,
+    3,
+    2,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "redo puts one step back",
+   "ok": true,
+   "detail": {
+    "count": 1
+   }
+  },
+  {
+   "name": "Ctrl+Z undoes from the keyboard",
+   "ok": true,
+   "detail": {
+    "count": 0
+   }
+  },
+  {
+   "name": "Ctrl+Shift+Z redoes from the keyboard",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "name": "the b key picks the pen",
+   "ok": true,
+   "detail": {
+    "pressed": 1
+   }
+  },
+  {
+   "name": "a keyboard-picked pen still paints",
+   "ok": true,
+   "detail": {
+    "count": 1
+   }
+  },
+  {
+   "name": "Delete removes the selected item",
+   "ok": true,
+   "detail": {
+    "count": 0
+   }
+  },
+  {
+   "name": "the eraser removes what the finger passes over",
+   "ok": true,
+   "detail": {
+    "before": 2,
+    "after": 1,
+    "items": 1
+   }
+  },
+  {
+   "name": "the stroke the finger never touched is untouched",
+   "ok": true,
+   "detail": {
+    "wanted": "M 70.31 657.67 L 368.97 707.61",
+    "got": "M 70.31 657.67 L 368.97 707.61"
+   }
+  },
+  {
+   "name": "one Ctrl+Z brings a whole erase drag back",
+   "ok": true,
+   "detail": {
+    "restored": 2,
+    "wanted": 2
+   }
+  },
+  {
+   "name": "each page keeps its own ink row",
+   "ok": true,
+   "detail": [
+    {
+     "page": 1,
+     "n": 3
+    },
+    {
+     "page": 2,
+     "n": 1
+    }
+   ]
+  },
+  {
+   "name": "ink survives a full reload of the document",
+   "ok": true,
+   "detail": {
+    "beforeReload": [
+     "path",
+     "path",
+     "path"
+    ],
+    "after": [
+     "path",
+     "path",
+     "path"
+    ]
+   }
+  },
+  {
+   "name": "the chosen colour and thickness come back after a reload",
+   "ok": true,
+   "detail": {
+    "color": "#43a047",
+    "width": "Thickness · 12"
+   }
+  },
+  {
+   "name": "zoom keeps the ink geometry and grows the box",
+   "ok": true,
+   "detail": {
+    "before": {
+     "w": 512,
+     "h": 725
+    },
+    "after": {
+     "w": 593,
+     "h": 840
+    }
+   }
+  },
+  {
+   "name": "drawing on a page reached by scrolling is stored",
+   "ok": true,
+   "detail": [
+    {
+     "page": 1,
+     "n": 3
+    },
+    {
+     "page": 2,
+     "n": 1
+    },
+    {
+     "page": 3,
+     "n": 1
+    }
+   ]
+  },
+  {
+   "name": "the touch rail keeps every tool reachable without sideways overflow",
+   "ok": true,
+   "detail": {
+    "railScroll": 0,
+    "docOverflow": 0,
+    "buttons": 10,
+    "swatches": 6,
+    "unreachable": 0,
+    "sheetHeight": 283
+   }
+  },
+  {
+   "name": "the phone still leaves a drawable sheet under the tool bands",
+   "ok": true,
+   "detail": {
+    "railScroll": 0,
+    "docOverflow": 0,
+    "buttons": 10,
+    "swatches": 6,
+    "unreachable": 0,
+    "sheetHeight": 283
+   }
+  },
+  {
+   "name": "a finger stroke draws ink instead of scrolling the page",
+   "ok": true,
+   "detail": {
+    "page": 3,
+    "before": 1,
+    "hit": "ink__svg",
+    "at": [
+     195,
+     659
+    ],
+    "items": 2,
+    "action": "none",
+    "scroll": 552,
+    "seen": [
+     "pointerdown:touch",
+     "touchstart:touch",
+     "pointermove:touch",
+     "pointermove:touch",
+     "touchmove:touch",
+     "pointermove:touch",
+     "touchmove:touch"
+    ],
+    "count": 27
+   }
+  },
+  {
+   "name": "Arabic interface keeps the ink in the page box with no overflow",
+   "ok": true,
+   "detail": {
+    "dir": "rtl",
+    "lang": "ar",
+    "items": 3,
+    "inside": true,
+    "overflow": 0,
+    "railLeft": 1256,
+    "pageLeft": 401
+   }
+  },
+  {
+   "name": "the rail flips to the right edge in RTL",
+   "ok": true,
+   "detail": {
+    "railLeft": 1256,
+    "pageLeft": 401
+   }
+  },
+  {
+   "name": "ink keeps painting with the network off",
+   "ok": true,
+   "detail": {
+    "beforeOffline": 3,
+    "items": 4,
+    "failure": false
+   }
+  },
+  {
+   "name": "ink written offline reaches IndexedDB",
+   "ok": true,
+   "detail": [
+    {
+     "page": 1,
+     "n": 4
+    },
+    {
+     "page": 2,
+     "n": 1
+    },
+    {
+     "page": 3,
+     "n": 2
+    }
+   ]
+  },
+  {
+   "name": "a refused write keeps the stroke on the page",
+   "ok": true,
+   "detail": {
+    "beforeFailure": 4,
+    "items": 5,
+    "notice": true,
+    "text": "لم يُحفظ الحبر بعدتعذّر حفظ الصفحة 1 في التخزين. الرسم ما زال ظاهرًا على الشاشة.المحاولة مجددًا",
+    "retry": true
+   }
+  },
+  {
+   "name": "a refused write says so with a working retry",
+   "ok": true,
+   "detail": {
+    "items": 5,
+    "notice": true,
+    "text": "لم يُحفظ الحبر بعدتعذّر حفظ الصفحة 1 في التخزين. الرسم ما زال ظاهرًا على الشاشة.المحاولة مجددًا",
+    "retry": true
+   }
+  },
+  {
+   "name": "retrying a refused write stores the ink and clears the notice",
+   "ok": true,
+   "detail": {
+    "notice": false,
+    "stored": 8,
+    "onScreen": 5
+   }
+  },
+  {
+   "name": "a 120-sample sweep keeps the shape but stores a fraction of the samples",
+   "ok": true,
+   "detail": {
+    "frames": 129,
+    "stored": 9
+   }
+  },
+  {
+   "name": "no uncaught exceptions during the ink session",
+   "ok": true,
+   "detail": []
+  }
+ ],
+ "notes": {
+  "docId": "doc_31569b67-c129-422f-bcb3-523e1620ec16",
+  "page1": {
+   "x": 547.5,
+   "y": 231.71875,
+   "width": 514,
+   "height": 727,
+   "bottom": 958.71875,
+   "right": 1061.5
+  },
+  "fullyVisible": true,
+  "historyProbe": [
+   8,
+   8,
+   8,
+   7,
+   6,
+   5,
+   4,
+   3,
+   2,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "page2": {
+   "x": 547.5,
+   "y": 229.71875,
+   "width": 514,
+   "height": 727,
+   "bottom": 956.71875,
+   "right": 1061.5
+  },
+  "reloadedGeometry": "M 70.31 218.67 L 368.97 252.35",
+  "visibleAtPhoneSize": {
+   "page": 3,
+   "done": true,
+   "x": 107,
+   "y": 534,
+   "width": 177,
+   "height": 251,
+   "visible": 251,
+   "target": {
+    "x": 195,
+    "y": 659
+   }
+  },
+  "sheetAtPhoneSize": {
+   "t": 534,
+   "h": 283,
+   "w": 358
+  },
+  "sweep": {
+   "frames": 129,
+   "stored": 9
+  }
+ },
+ "uncaught": 0,
+ "uncaughtSamples": []
+}
