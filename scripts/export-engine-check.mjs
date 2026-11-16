@@ -21,6 +21,7 @@ import {
   textNeedsRaster,
 } from '../src/engines/export/language.js';
 import { exportFileName } from '../src/services/files/download.js';
+import { createLessonPackage } from '../src/engines/export/lessonPackage.js';
 
 const results = [];
 function check(name, fn) {
@@ -433,6 +434,95 @@ await checkAsync('a protected file is refused before any copy is written', async
 check('the saved name keeps the original and drops characters a filesystem refuses', () => {
   assert.equal(exportFileName('Unit 3/Lesson:pdf.pdf', 'annotated'), 'Unit 3 Lesson pdf (annotated).pdf');
   assert.equal(exportFileName('ورقة', 'مُعلَّم عليه'), 'ورقة (مُعلَّم عليه).pdf');
+  assert.equal(exportFileName('Unit 3.pdf', 'annotated', 'zip'), 'Unit 3 (annotated).zip');
+  assert.equal(exportFileName('Unit 3.pdf', '', 'pdf'), 'Unit 3.pdf');
+});
+
+// ---- the lesson package -----------------------------------------------------------------------------
+// A ZIP is only worth writing if a reader that knows nothing about this app can walk it, so the archive is
+// parsed here from the bytes alone and every entry is re-checked against node's own CRC implementation.
+function readZip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder();
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end -= 1;
+  assert.ok(end >= 0, 'the archive must end with an end-of-central-directory record');
+  const count = view.getUint16(end + 10, true);
+  assert.equal(count, view.getUint16(end + 8, true), 'the two entry counts must agree');
+  const entries = [];
+  let at = view.getUint32(end + 16, true);
+  for (let i = 0; i < count; i += 1) {
+    assert.equal(view.getUint32(at, true), 0x02014b50, 'a central directory entry must start with its signature');
+    const flags = view.getUint16(at + 8, true);
+    const method = view.getUint16(at + 10, true);
+    const crc = view.getUint32(at + 16, true);
+    const size = view.getUint32(at + 24, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    const local = view.getUint32(at + 42, true);
+    assert.equal(view.getUint32(local, true), 0x04034b50, 'a local header must start with its signature');
+    assert.equal(view.getUint32(local + 22, true), size, 'the two sizes must agree for a stored entry');
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    entries.push({ name, flags, method, size, crc, data: bytes.subarray(start, start + size) });
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  assert.equal(at, end, 'the central directory must run straight into the end-of-central-directory record');
+  return entries;
+}
+
+await checkAsync('a lesson package is one ZIP holding the document, the ink and a manifest', async () => {
+  const source = fs.readFileSync(path.resolve(process.cwd(), 'test-files/test-20p.pdf'));
+  const ink = [
+    { id: 'a', tool: 'text', pageNumber: 1, text: 'first answer', x: 10, y: 20 },
+    { id: 'b', tool: 'pen', pageNumber: 3, points: [pt(1, 1), pt(2, 2)] },
+    { id: 'c', tool: 'pen', pageNumber: 3, points: [pt(3, 3), pt(4, 4)] },
+    { id: 'd', tool: 'pen', pageNumber: 2, points: [] },
+  ];
+  const pkg = await createLessonPackage({
+    pdfBlob: new Blob([source], { type: 'application/pdf' }),
+    pdfName: 'Algebra.pdf',
+    ink,
+    metadata: { pageCount: 20, language: 'ar-EG' },
+  });
+  assert.equal(pkg.blob.type, 'application/zip');
+  const entries = readZip(new Uint8Array(await pkg.blob.arrayBuffer()));
+  assert.deepEqual(entries.map((entry) => entry.name), ['metadata.json', 'ink.json', 'Algebra.pdf']);
+  for (const entry of entries) {
+    assert.equal(entry.method, 0, 'a stored entry needs no decompressor to be read');
+    assert.equal(zlib.crc32(entry.data), entry.crc, `${entry.name} must pass the reader's own CRC check`);
+  }
+  assert.deepEqual(Buffer.from(entries[2].data), source, 'the document inside is the bytes the teacher started from');
+  const manifest = JSON.parse(Buffer.from(entries[0].data).toString('utf8'));
+  assert.equal(manifest.format, 'yas-lesson-package');
+  assert.equal(manifest.document.name, 'Algebra.pdf');
+  assert.equal(manifest.document.pages, 20);
+  assert.equal(manifest.document.language, 'ar-EG');
+  assert.equal(manifest.ink.items, 4);
+  assert.equal(manifest.ink.pages, 3, 'pages 1, 2 and 3 carry ink');
+  const inkFile = JSON.parse(Buffer.from(entries[1].data).toString('utf8'));
+  assert.deepEqual(inkFile.pages, [1, 2, 3], 'the pages are listed once and in order');
+  assert.equal(inkFile.items.length, 4, 'the ink travels whole rather than as a summary');
+  assert.equal(inkFile.items[0].text, 'first answer', 'an item keeps the fields the studio will need again');
+});
+
+await checkAsync('a document named in Arabic keeps its name inside the archive', async () => {
+  const pkg = await createLessonPackage({
+    pdfBlob: new Blob([new Uint8Array([1, 2, 3])], { type: 'application/pdf' }),
+    pdfName: 'ورقة عمل.pdf',
+    ink: [],
+    metadata: {},
+  });
+  const [metadata, ink, document] = readZip(new Uint8Array(await pkg.blob.arrayBuffer()));
+  assert.equal(document.name, 'ورقة عمل.pdf');
+  assert.equal(document.flags & 0x0800, 0x0800, 'a non-ASCII name must be flagged as UTF-8');
+  assert.equal(document.size, 3);
+  assert.equal(JSON.parse(Buffer.from(metadata.data).toString('utf8')).ink.pages, 0, 'a lesson with no ink still has a manifest');
+  assert.deepEqual(JSON.parse(Buffer.from(ink.data).toString('utf8')).items, []);
+});
+
+await checkAsync('a package without a document is refused rather than written empty', async () => {
+  assert.equal(await createLessonPackage({ pdfName: 'x.pdf', ink: [] }), null);
+  assert.equal(await createLessonPackage({ pdfBlob: new Blob([]), ink: [] }), null);
 });
 
 for (const r of results) {

@@ -1,17 +1,24 @@
-/* The scientific panel is a column beside the sheet, not a dialog over it: a teacher reads the worksheet
-   while typing, so the page must stay visible. Everything scrolls vertically inside the panel and nothing
-   scrolls sideways — a number cut in half is worse than a number wrapped. */
+/* The scientific panel floats over the sheet rather than taking a column: a teacher parks it beside the
+   sum they are working on and drags it out of the way when they need the whole page. The header is the
+   drag handle, so it always sits under the cursor that is about to move it. */
 .calc {
+  position: fixed;
+  top: var(--space-4);
+  inset-inline-end: var(--space-4);
+  z-index: 60;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: var(--space-3);
+  width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
   min-width: 0;
   min-height: 0;
   padding: var(--space-3);
   background: var(--surface-panel);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-lg);
+  touch-action: none;
 }
 
 .calc__head {
@@ -20,6 +27,13 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-width: 0;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.calc__head:active {
+  cursor: grabbing;
 }
 
 .calc__title {

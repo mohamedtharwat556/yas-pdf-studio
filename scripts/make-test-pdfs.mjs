@@ -100,6 +100,37 @@ function pageContent({ width, height, lines, title, drawOnly = false }) {
   return `${body}${text}`;
 }
 
+// A page that a search cannot read but a recogniser can: the letters are painted as stroked paths, so
+// the file carries no text layer at all. It is the fixture the OCR probe reads a known word back out
+// of, which is the only way to prove that a scanned page has really become searchable.
+//
+// Every letter is built from straight strokes only, so the whole shape set is a handful of polylines.
+const SCANNED_LETTERS = {
+  T: (w, h) => [[0, h, w, h], [w / 2, h, w / 2, 0]],
+  E: (w, h) => [[0, 0, 0, h], [0, h, w, h], [0, h / 2, w * 0.78, h / 2], [0, 0, w, 0]],
+  X: (w, h) => [[0, 0, w, h], [w, 0, 0, h]],
+};
+
+function scannedWordContent({ width, height, word = 'TEXT' }) {
+  const size = 110;
+  const letterWidth = 70;
+  const advance = 130;
+  const baseY = Math.round((height - size) / 2);
+  const startX = Math.round((width - (advance * (word.length - 1) + letterWidth)) / 2);
+  let strokes = '';
+  for (const [index, letter] of [...word].entries()) {
+    const shape = SCANNED_LETTERS[letter];
+    if (!shape) continue;
+    const x = startX + index * advance;
+    for (const [x1, y1, x2, y2] of shape(letterWidth, size)) {
+      strokes += `${x + x1} ${baseY + y1} m ${x + x2} ${baseY + y2} l S\n`;
+    }
+  }
+  // A heavy round-ended stroke is what a marker leaves on paper, and it is the shape the recogniser
+  // has seen most of: square caps on a thin line read as a diagram rather than as writing.
+  return `q\n0 0 0 RG\n15 w\n1 J\n1 j\n${strokes}Q\n`;
+}
+
 function makeDocument({ pages, title, producer, requireUserPassword = null }) {
   const idHex = createHash('md5').update(`${title}|${pages.length}|${producer}`).digest('hex').slice(0, 32);
   const w = new PdfWriter();
@@ -263,6 +294,19 @@ function main() {
       producer: 'generator scanned',
     }),
     5,
+  );
+
+  emit(
+    'test-scan-text.pdf',
+    makeDocument({
+      pages: Array.from({ length: 2 }, () => ({
+        body: scannedWordContent({ width: 595, height: 842 }),
+        mediaBox: '0 0 595 842',
+      })),
+      title: 'Scanned pages with a painted word',
+      producer: 'generator scan-text',
+    }),
+    2,
   );
 
   emit(

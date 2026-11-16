@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SEARCH_STATUS, createSearchSession, groupMatchesByPage, searchDocument } from '../engines/pdf';
+import { loadOcrMapForDocument } from '../services/db/ocrText';
 
 const EMPTY = [];
 
@@ -13,7 +14,7 @@ const IDLE_STATE = {
   ran: false,
 };
 
-export default function usePdfSearch({ doc, numPages = 0 } = {}) {
+export default function usePdfSearch({ doc, numPages = 0, documentId = null } = {}) {
   const [query, setQuery] = useState('');
   const [state, setState] = useState(IDLE_STATE);
   const [running, setRunning] = useState(false);
@@ -57,11 +58,23 @@ export default function usePdfSearch({ doc, numPages = 0 } = {}) {
 
       let result = null;
       try {
+        // Recognised text is read fresh for every run: a page is searched against what the store holds
+        // for it, so a scan that was read a moment ago is found by the very next search.
+        let ocrPages = null;
+        if (documentId) {
+          try {
+            ocrPages = await loadOcrMapForDocument(documentId);
+          } catch {
+            ocrPages = null;
+          }
+        }
+        if (token !== tokenRef.current) return null;
         result = await searchDocument({
           doc,
           query: term,
           session: sessionRef.current,
           shouldStop,
+          ocrPages,
           onProgress: ({ scanned, total, found }) => {
             if (token !== tokenRef.current) return;
             setState((current) => ({ ...current, scanned, total, matchesFound: found }));
@@ -87,7 +100,7 @@ export default function usePdfSearch({ doc, numPages = 0 } = {}) {
       });
       return result;
     },
-    [doc, numPages]
+    [doc, numPages, documentId]
   );
 
   const step = useCallback((direction) => {

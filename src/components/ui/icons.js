@@ -11,6 +11,9 @@ export const ICONS = {
   arrowTool: { d: ['M5 19 19 5', 'M12 5h7v7'] },
   textTool: { d: ['M5 6h14', 'M12 6v13', 'M9 19h6'] },
   eraser: { d: ['M9 19h10', 'M5 14l6-6 6 6-5 5H8z'] },
+  // Three overlapping discs is the figure every design tool uses for "colours", and it reads at a glance on
+  // a board where the teacher is looking for a swatch rather than a word.
+  palette: { c: [{ cx: 8.8, cy: 9.2, r: 4.2 }, { cx: 15.2, cy: 9.2, r: 4.2 }, { cx: 12, cy: 14.6, r: 4.2 }], d: [] },
   cursor: { d: ['M5 4l13 6-5.5 1.8L10 18z'] },
   undo: { d: ['M9 15 4 10l5-5', 'M4 10h9a6 6 0 0 1 0 12H8'] },
   redo: { d: ['M15 15l5-5-5-5', 'M20 10h-9a6 6 0 0 0 0 12h5'] },

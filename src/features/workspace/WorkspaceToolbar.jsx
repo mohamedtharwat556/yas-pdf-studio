@@ -5,7 +5,21 @@ import { useApp } from '../../app/providers/SettingsProvider';
 import { STATUS } from '../../services/diagnostics/status';
 import { formatBytes } from '../../utils/format';
 
-function WorkspaceToolbar({ document, info, fullscreen, exportState, calcOpen, onToggleCalc, onExport, onOpenFile, onExit }) {
+function WorkspaceToolbar({
+  document,
+  info,
+  fullscreen,
+  exportState,
+  calcOpen,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onToggleCalc,
+  onExport,
+  onOpenFile,
+  onExit,
+}) {
   const { t, locale, tn } = useApp();
   const pages = info?.numPages || document?.numPages || 0;
 
@@ -34,6 +48,17 @@ function WorkspaceToolbar({ document, info, fullscreen, exportState, calcOpen, o
         {info?.encrypted ? <StatusPill status={STATUS.NEEDS_TESTING} label={t('pdf.info.encrypted')} /> : null}
         {info?.metadataPresent ? <StatusPill status={STATUS.SUPPORTED} label={t('pdf.info.metadata')} /> : null}
         {document && !info ? <StatusPill status={STATUS.UNKNOWN} label={t('pdf.info.pending')} /> : null}
+      </div>
+
+      {/* Undo/redo live at the top so a teacher recovering from a slip does not have to reach down to the
+          rail. The buttons are the same shape as the action buttons so the eye finds them without reading. */}
+      <div className="ws__group">
+        <Button variant="outline" icon="undo" onClick={onUndo} disabled={!canUndo} title={t('ws.tool.undo')} aria-label={t('ws.tool.undo')}>
+          {t('ws.tool.undo')}
+        </Button>
+        <Button variant="outline" icon="redo" onClick={onRedo} disabled={!canRedo} title={t('ws.tool.redo')} aria-label={t('ws.tool.redo')}>
+          {t('ws.tool.redo')}
+        </Button>
       </div>
 
       <div className="ws__group">

@@ -49,6 +49,13 @@
   font-weight: 650;
 }
 
+/* The OCR line sits above the engine metrics and is only there while a scan is being read or after it
+   has been, so it is given the accent rather than the muted tone the metrics are printed in. */
+.pdf__status--ocr {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
 .pdf__stage {
   /* Flex rather than a two-column grid: the thumbnail rail mounts and unmounts, and a grid would
      place the scroll area in the rail's auto track and collapse it whenever the rail is closed. */

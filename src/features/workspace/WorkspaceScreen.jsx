@@ -4,7 +4,9 @@ import PDFViewer from '../../components/pdf/PDFViewer';
 import ExportDialog from '../../components/pdf/ExportDialog';
 import Notice from '../../components/ui/Notice';
 import Button from '../../components/ui/Button';
+import Icon from '../../components/ui/Icon';
 import ToolsSidebar from './ToolsSidebar';
+import QuickPalette from './QuickPalette';
 import ScientificPanel from './ScientificPanel';
 import WhiteboardSurface from './WhiteboardSurface';
 import WorkspaceToolbar from './WorkspaceToolbar';
@@ -171,6 +173,7 @@ export default function WorkspaceScreen() {
     language: locale,
     suffix: t('ws.export.suffix'),
     includeInk: true,
+    pageCount: info?.numPages || 0,
   });
 
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -198,7 +201,7 @@ export default function WorkspaceScreen() {
           const source = blob || (await readDocumentBlob(docId));
           if (!source) return;
           const result = await exportAnnotatedPdf({ source, items: [], documentName: document?.name, fallbackLanguage: locale === 'ar' ? 'ar-EG' : 'en-US', includeInk: false });
-          saveBlob(result.blob, exportFileName(document?.name, t('ws.export.suffix')));
+          await saveBlob(result.blob, exportFileName(document?.name, t('ws.export.suffix')));
         } else {
           exporter.run();
         }
@@ -230,12 +233,13 @@ export default function WorkspaceScreen() {
         if (images && images.length > 0) {
           const baseName = document?.name?.replace(/\.pdf$/i, '') || 'document';
           for (const img of images) {
-            saveBlob(img.blob, `${baseName}-${img.filename}`);
+            await saveBlob(img.blob, `${baseName}-${img.filename}`);
           }
         }
-      } else {
-        // lesson package — run default PDF export for now
-        exporter.run();
+      } else if (format === 'lesson') {
+        // The package is written by the same hook that writes the flattened file: it needs the same ink and
+        // the same original bytes, and it reports progress into the same notice the toolbar already shows.
+        exporter.runLesson();
       }
     },
     [exporter, blob, docId, document, locale, t, renderedPages],
@@ -253,6 +257,15 @@ export default function WorkspaceScreen() {
       );
     }
     const result = exporter.result || {};
+    // A package has no language to report and no ink it could not paint: it carried the ink as data.
+    if (result.kind === 'lesson') {
+      return (
+        <Notice
+          tone={exporter.status === 'blocked' ? 'warn' : 'info'}
+          title={t('ws.export.lessonDone', { file: result.filename || '', pages: result.inkedPages ?? 0 })}
+        />
+      );
+    }
     const language = String(result.language || '').startsWith('ar') ? t('ws.export.lang.ar') : t('ws.export.lang.en');
     const body = t('ws.export.done', { file: result.filename || '', pages: result.inkedPages ?? 0, lang: language });
     const skipped = Array.isArray(result.warnings) ? result.warnings.length : 0;
@@ -271,6 +284,10 @@ export default function WorkspaceScreen() {
         fullscreen={fullscreen}
         exportState={exporter}
         calcOpen={calcOpen}
+        canUndo={Boolean(document) && ink.canUndo}
+        canRedo={Boolean(document) && ink.canRedo}
+        onUndo={ink.undo}
+        onRedo={ink.redo}
         onToggleCalc={toggleCalc}
         onExport={openExportDialog}
         onOpenFile={openFile}
@@ -296,7 +313,6 @@ export default function WorkspaceScreen() {
       <div className={calcOpen ? 'ws__body ws__body--calc' : 'ws__body'}>
         <ToolsSidebar
           draw={draw}
-          ink={ink}
           enabled={Boolean(document && blob)}
           boardOpen={boardOpen}
           onToggleBoard={toggleBoard}
@@ -331,6 +347,21 @@ export default function WorkspaceScreen() {
             />
           )}
           {boardOpen && !loading ? <WhiteboardSurface ink={ink} draw={draw} onExit={toggleBoard} /> : null}
+          {document ? (
+            <>
+              <QuickPalette draw={draw} />
+              <button
+                type="button"
+                className="ws__fab"
+                onClick={toggleCalc}
+                aria-label={t('calc.title')}
+                aria-pressed={calcOpen}
+                title={t('calc.tip')}
+              >
+                <Icon name="calculator" size={22} />
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
       <ExportDialog

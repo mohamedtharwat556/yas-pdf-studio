@@ -4,6 +4,7 @@ import { PALETTE, PRESENTATION_TOOLS, WIDTHS, toolDefaults } from '../engines/an
 import { clampSides } from '../engines/geometry/shapes.js';
 import { GRID_SPACINGS } from '../engines/geometry/overlays.js';
 import { loadToolStyle, saveToolStyle } from '../services/db/annotations.js';
+import { PALM_ERASE_LEVELS } from '../services/db/settings.js';
 
 const DEFAULT_STYLE = { color: PALETTE[0], width: WIDTHS[1] };
 const GRID_STEPS = GRID_SPACINGS.map((entry) => entry.pt);
@@ -72,6 +73,10 @@ export default function useDrawingTool() {
   const gridStep = GRID_STEPS.includes(Number(settings.geometryGridStep)) ? Number(settings.geometryGridStep) : GRID_STEPS[1];
   const snapOn = settings.geometrySnap !== false;
   const gridOn = settings.geometryGrid === true;
+  // The wipe reads the same two preferences in the overlay and in the settings screen, so the threshold the
+  // teacher chose is one number, not two that can drift apart.
+  const palmErase = settings.palmErase !== false;
+  const palmThreshold = PALM_ERASE_LEVELS[settings.palmSensitivity] || PALM_ERASE_LEVELS.balanced;
 
   const setSides = useCallback((next) => update('polygonSides', clampSides(next)), [update]);
   const toggleSnap = useCallback(() => update('geometrySnap', !snapOn), [snapOn, update]);
@@ -153,6 +158,8 @@ export default function useDrawingTool() {
       gridStep,
       toggleGrid,
       cycleGridStep,
+      palmErase,
+      palmThreshold,
       aid,
       placeAid,
       moveAid,
@@ -178,6 +185,8 @@ export default function useDrawingTool() {
       gridStep,
       toggleGrid,
       cycleGridStep,
+      palmErase,
+      palmThreshold,
       aid,
       placeAid,
       moveAid,

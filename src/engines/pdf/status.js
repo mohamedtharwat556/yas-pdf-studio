@@ -5,7 +5,7 @@ export const pdfEngineStatus = {
   label: 'PDF engine',
   phase: 'Phase 02',
   available: true,
-  note: 'Import, rendering, navigation, zoom, thumbnails and text search are implemented. OCR for scanned pages is not.',
+  note: 'Import, rendering, navigation, zoom, thumbnails and text search are implemented. Scanned pages are read by the OCR engine and their text is searched with the same loop.',
 };
 
 export async function loadPdfEngineStatus() {

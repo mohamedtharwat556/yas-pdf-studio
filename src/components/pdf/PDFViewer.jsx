@@ -13,6 +13,7 @@ import usePdfScroll from '../../hooks/usePdfScroll';
 import usePdfSearch from '../../hooks/usePdfSearch';
 import usePdfZoom from '../../hooks/usePdfZoom';
 import usePageAssets from '../../hooks/usePageAssets';
+import usePageOcr from '../../hooks/usePageOcr';
 import usePageSheets from '../../hooks/usePageSheets';
 import { sheetKind } from '../../engines/pages';
 import { rasterizePdfPages } from '../../engines/pages/pdfImport';
@@ -62,7 +63,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
   const reader = usePdfDocument({ documentId, blob });
   const { doc, info, metrics, status, error } = reader;
   const numPages = info?.numPages || 0;
-  const search = usePdfSearch({ doc, numPages });
+  const search = usePdfSearch({ doc, numPages, documentId });
   const size = useElementSize(scrollNode);
 
   // The reading sequence of this document: which page sits in each slot and how far that slot is turned.
@@ -77,6 +78,24 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
   // Slots, not source pages, are what the reader counts: a document with a page removed reads as one
   // page shorter, and the toolbar, the search and the keyboard all speak that same number.
   const total = sheetList.length || numPages;
+
+  // Reading the pages that carry no text of their own. The engine is only reached for when the reader
+  // asks for it, so a library of digital PDFs never builds a worker.
+  const ocr = usePageOcr({ doc, documentId });
+  // A page is read once. What is already in the store is left alone — reading a page again is a
+  // deliberate act, and the button that would do it is the search bar's own rerun, not a scroll.
+  const ocrTargets = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const sheet of sheetList) {
+      if (sheetKind(sheet) !== 'file') continue;
+      const pageNumber = sheet.source;
+      if (!Number.isFinite(pageNumber) || seen.has(pageNumber) || ocr.read.has(pageNumber)) continue;
+      seen.add(pageNumber);
+      list.push({ pageNumber, rotation: sheet.rotation || 0 });
+    }
+    return list;
+  }, [sheetList, ocr.read]);
 
   // One rotated metric per slot. A slot whose page has not been measured yet answers with a hole, and the
   // stack stops at the first hole exactly as it does while a fresh file is still being measured: laying a
@@ -399,6 +418,43 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     });
   }, []);
 
+  const runOcr = useCallback(() => {
+    ocr.run(ocrTargets);
+  }, [ocr, ocrTargets]);
+
+  const cancelOcr = useCallback(() => ocr.cancel(), [ocr]);
+
+  // A newly recognised page answers searches from the moment it is stored, so a query that found
+  // nothing on a scan is run again as soon as the scan has been read. The count is remembered rather
+  // than compared against zero, because a document whose pages were read in an earlier lesson arrives
+  // with them already stored and must not trigger a search of its own.
+  const searchQuery = search.query;
+  const rerunSearch = search.run;
+  const ocrReadRef = useRef(0);
+  useEffect(() => {
+    const previous = ocrReadRef.current;
+    ocrReadRef.current = ocr.readCount;
+    if (ocr.running || ocr.readCount <= previous) return;
+    if (String(searchQuery || '').trim().length < 2) return;
+    rerunSearch(searchQuery);
+  }, [ocr.readCount, ocr.running, searchQuery, rerunSearch]);
+
+  const ocrView = useMemo(() => {
+    let message = '';
+    if (ocr.running) message = ocr.starting ? t('pdf.ocr.starting') : t('pdf.ocr.progress', { page: tn(ocr.progress.pageNumber) });
+    else if (ocr.error) message = t('pdf.ocr.failed');
+    else if (ocr.readCount > 0) message = t('pdf.ocr.read', { count: tn(ocr.readCount) });
+    return {
+      available: ocr.supported,
+      running: ocr.running,
+      pending: ocrTargets.length,
+      readCount: ocr.readCount,
+      progress: ocr.progress,
+      message,
+      tone: ocr.error ? 'warn' : '',
+    };
+  }, [ocr.running, ocr.starting, ocr.error, ocr.readCount, ocr.progress, ocr.supported, ocrTargets.length, t, tn]);
+
   const toggleThumbs = useCallback(() => {
     anchorRef.current = scroll.anchorNow();
     setThumbsOpen((open) => !open);
@@ -553,6 +609,9 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
         onToggleSearch={toggleSearch}
         thumbsOpen={thumbsOpen}
         onToggleThumbs={toggleThumbs}
+        ocr={ocrView}
+        onRunOcr={runOcr}
+        onCancelOcr={cancelOcr}
         chromeVisible={chromeVisible}
         onToggleChrome={toggleChrome}
         currentPage={currentPage}

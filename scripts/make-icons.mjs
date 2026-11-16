@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +9,7 @@ mkdirSync(outDir, { recursive: true });
 
 const BLUE = [15, 76, 129];
 const WHITE = [255, 255, 255];
+const SURFACE = [244, 246, 249];
 
 const CRC_TABLE = (() => {
   const table = new Int32Array(256);
@@ -36,15 +37,19 @@ function chunk(type, data) {
 }
 
 function encodePng(size, pixels) {
+  return encodePngRect(size, size, pixels);
+}
+
+function encodePngRect(width, height, pixels) {
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
   header[8] = 8;
   header[9] = 6;
-  const raw = Buffer.alloc(size * (size * 4 + 1));
-  for (let y = 0; y < size; y += 1) {
-    raw[y * (size * 4 + 1)] = 0;
-    pixels.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+  const raw = Buffer.alloc(height * (width * 4 + 1));
+  for (let y = 0; y < height; y += 1) {
+    raw[y * (width * 4 + 1)] = 0;
+    pixels.copy(raw, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4);
   }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -52,6 +57,11 @@ function encodePng(size, pixels) {
     chunk('IDAT', deflateSync(raw, { level: 9 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+function readPngSize(file) {
+  const header = readFileSync(file).subarray(16, 24);
+  return { width: header.readUInt32BE(0), height: header.readUInt32BE(4) };
 }
 
 // An ICO is a small directory followed by the images it lists. Windows accepts a PNG payload for an
@@ -162,5 +172,67 @@ const buildDir = join(root, 'build');
 mkdirSync(buildDir, { recursive: true });
 writeFileSync(join(buildDir, 'icon.png'), encodePng(512, drawMark(512, { padding: 0.04 })));
 writeFileSync(join(buildDir, 'icon.ico'), encodeIco(256, { padding: 0.04 }));
+
+// The Android launcher keeps the mark on the app's own background rather than cropping the tile art, and
+// it hands the launcher one image per density instead of scaling a single file.
+const androidRes = join(root, 'android', 'app', 'src', 'main', 'res');
+
+// The Android splash is a full-screen bitmap, so the mark is painted into the middle of the surface colour
+// at every orientation and density Capacitor asked for.
+function drawSplash(width, height) {
+  const pixels = Buffer.alloc(width * height * 4);
+  for (let index = 0; index < width * height; index += 1) {
+    pixels[index * 4] = SURFACE[0];
+    pixels[index * 4 + 1] = SURFACE[1];
+    pixels[index * 4 + 2] = SURFACE[2];
+    pixels[index * 4 + 3] = 255;
+  }
+  const markSize = Math.round(Math.min(width, height) * 0.22);
+  const mark = drawMark(markSize, { padding: 0.04 });
+  const offsetX = Math.round((width - markSize) / 2);
+  const offsetY = Math.round((height - markSize) / 2);
+  for (let y = 0; y < markSize; y += 1) {
+    for (let x = 0; x < markSize; x += 1) {
+      const source = (y * markSize + x) * 4;
+      if (mark[source + 3] === 0) continue;
+      const target = ((offsetY + y) * width + offsetX + x) * 4;
+      pixels[target] = mark[source];
+      pixels[target + 1] = mark[source + 1];
+      pixels[target + 2] = mark[source + 2];
+      pixels[target + 3] = 255;
+    }
+  }
+  return pixels;
+}
+
+if (existsSync(androidRes)) {
+  const densities = [
+    { name: 'mdpi', legacy: 48, adaptive: 108 },
+    { name: 'hdpi', legacy: 72, adaptive: 162 },
+    { name: 'xhdpi', legacy: 96, adaptive: 216 },
+    { name: 'xxhdpi', legacy: 144, adaptive: 324 },
+    { name: 'xxxhdpi', legacy: 192, adaptive: 432 },
+  ];
+  for (const density of densities) {
+    const dir = join(androidRes, `mipmap-${density.name}`);
+    mkdirSync(dir, { recursive: true });
+    const legacy = encodePng(density.legacy, drawMark(density.legacy, { padding: 0.04 }));
+    writeFileSync(join(dir, 'ic_launcher.png'), legacy);
+    writeFileSync(join(dir, 'ic_launcher_round.png'), legacy);
+    // 108dp canvas with the mark held inside the central 72dp, otherwise a round launcher clips the Y.
+    writeFileSync(join(dir, 'ic_launcher_foreground.png'), encodePng(density.adaptive, drawMark(density.adaptive, { padding: 0.17 })));
+  }
+  writeFileSync(
+    join(androidRes, 'values', 'ic_launcher_background.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0F4C81</color>\n</resources>\n`
+  );
+  for (const folder of ['drawable', 'drawable-land-mdpi', 'drawable-land-hdpi', 'drawable-land-xhdpi', 'drawable-land-xxhdpi', 'drawable-land-xxxhdpi', 'drawable-port-mdpi', 'drawable-port-hdpi', 'drawable-port-xhdpi', 'drawable-port-xxhdpi', 'drawable-port-xxxhdpi']) {
+    const file = join(androidRes, folder, 'splash.png');
+    if (!existsSync(file)) continue;
+    const { width, height } = readPngSize(file);
+    writeFileSync(file, encodePngRect(width, height, drawSplash(width, height)));
+  }
+  console.log(`android icons written to ${androidRes}`);
+}
 
 console.log(`icons written to ${outDir} and ${buildDir}`);

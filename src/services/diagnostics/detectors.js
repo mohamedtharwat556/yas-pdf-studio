@@ -1,6 +1,7 @@
 import { probeBlobRoundTrip, probeDatabase } from '../db/probe';
 import { readStorageEstimate, readPersistenceStatus, readShellStatus } from '../offline/shellStatus';
 import { getInstallStatusSnapshot } from '../offline/installStatus';
+import { describeOperatingSystem, deviceSummary } from '../device/deviceProfile';
 import { readHighEntropyEnvironment, readLowLevelEnvironment, readBrowserBrands, isStandaloneDisplay } from '../../utils/platform';
 import { formatBytes } from '../../utils/format';
 import { supportsFilePicker } from '../files/pdfFiles';
@@ -196,7 +197,11 @@ export async function applyHighEntropy(envGroup) {
   setRow('bitness', values.bitness);
   // "not disclosed" is the absence of a value, so the verdict stays unknown instead of claiming support.
   setRow('model', values.model || 'not disclosed by the browser', values.model ? STATUS.SUPPORTED : STATUS.UNKNOWN);
-  setRow('os', `${values.platform || 'unknown'} ${values.platformVersion || ''}`.trim() || '—');
+  // A page can only name the family and, on Windows, the release line: Chromium keeps the 10/11 split in
+  // `platformVersion`. Naming the wrong Windows generation on a rollout sheet is worse than naming none, so
+  // an unreadable major number leaves the name out rather than falling back to "Windows".
+  const os = describeOperatingSystem({ platform: values.platform, platformVersion: values.platformVersion });
+  setRow('os', [os.name || os.family, os.version ? `(${os.version})` : null].filter(Boolean).join(' ') || '—');
   const fullVersion = Array.isArray(values.fullVersionList)
     ? values.fullVersionList.map((entry) => `${entry.brand} ${entry.version}`).join(', ')
     : values.uaFullVersion || '—';
@@ -283,4 +288,53 @@ export async function collectAppShell() {
 
 export function buildGroup(key, items) {
   return { key, items };
+}
+
+// The machine itself, as opposed to the browser running on it. Every row here is read from the shell that
+// can actually see it: the desktop application gets real values from the main process, the Android build
+// gets them from the Capacitor bridge, a browser tab gets what Client Hints and the StorageManager allow,
+// and anything left over is reported as unread with the reason instead of a plausible-looking default.
+export function collectDevice(profile = {}) {
+  const summary = deviceSummary(profile);
+  const native = summary.source === 'native';
+  const desktop = summary.source === 'desktop';
+  const describe = (value) => value || 'not reported by this shell';
+
+  // The desktop and the Android shells both read the machine; the wording below says which one answered so a
+  // teacher comparing a tablet against a board knows why the two reports differ.
+  const cpuNote = desktop
+    ? null
+    : native
+      ? 'Android reports how many cores the tablet has, not which processor it holds.'
+      : 'The browser reports a thread count only, not the processor model.';
+  const memoryNote = desktop
+    ? 'Physical memory of the whole machine, not the share one tab may use.'
+    : native
+      ? 'Android reports the memory this application holds; the hardware total is not shared with applications.'
+      : 'navigator.deviceMemory is a coarse, rounded hint, not the physical total.';
+  const diskNote = summary.disk
+    ? summary.diskPath
+      ? `Volume holding the application library (${summary.diskPath})`
+      : 'Free space of the data volume, read from the device itself.'
+    : 'A browser cannot read the device drive. The storage quota this origin was granted is reported under Storage; install the desktop application for the real free space.';
+  const sourceValue = desktop
+    ? 'Electron main process — real device values'
+    : native
+      ? 'Capacitor native bridge — real device values'
+      : 'Browser Client Hints — reduced device values';
+
+  return [
+    item('deviceOs', 'diag.device.os', summary.os ? STATUS.SUPPORTED : STATUS.UNKNOWN, describe(summary.os), summary.osNote),
+    item('deviceArch', 'diag.device.arch', profile.arch ? STATUS.SUPPORTED : STATUS.UNKNOWN, describe(profile.arch)),
+    item('deviceCpu', 'diag.device.cpu', summary.cpu ? STATUS.SUPPORTED : STATUS.UNKNOWN, describe(summary.cpu), cpuNote),
+    item('deviceMemory', 'diag.device.memory', summary.memory ? STATUS.SUPPORTED : STATUS.UNKNOWN, describe(summary.memory), memoryNote),
+    item(
+      'deviceDisk',
+      'diag.device.disk',
+      summary.disk ? STATUS.SUPPORTED : STATUS.UNKNOWN,
+      summary.disk || 'Not readable from this shell',
+      diskNote,
+    ),
+    item('deviceSource', 'diag.device.source', STATUS.SUPPORTED, sourceValue),
+  ];
 }

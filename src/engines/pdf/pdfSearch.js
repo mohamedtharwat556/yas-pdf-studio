@@ -93,7 +93,7 @@ export function matchesInPageText(record, normalizedQuery) {
       const endFraction = (at + normalizedQuery.length) / Math.max(1, haystack.length);
       const startChar = Math.floor(startFraction * line.text.length);
       const endChar = Math.max(startChar + 1, Math.floor(endFraction * line.text.length));
-      const parts = line.parts.filter((part) => part.end > startChar && part.start < endChar);
+      const parts = (line.parts || []).filter((part) => part.end > startChar && part.start < endChar);
       if (parts.length) {
         found.push({
           pageNumber: record.pageNumber,
@@ -206,6 +206,7 @@ export async function searchDocument({
   onProgress = null,
   shouldStop = null,
   pageRange = null,
+  ocrPages = null,
 }) {
   const cache = session?.cache || new Map();
   const normalizedQuery = normalizeForSearch(query);
@@ -227,6 +228,13 @@ export async function searchDocument({
       record = await extractPageText(doc, pageNumber, { cache });
     } catch {
       failed = true;
+    }
+    // A page whose own file carries no text is asked what a past OCR run read from it. The stored
+    // record is written in the same shape as a text layer — lines of text with their page-space boxes —
+    // so one loop reads both sources and a hit on a scanned page highlights like any other.
+    if (!record?.hasText && ocrPages) {
+      const stored = ocrPages.get?.(pageNumber) || null;
+      if (stored?.hasText) record = stored;
     }
     scanned += 1;
     if (record?.hasText) pagesWithText += 1;

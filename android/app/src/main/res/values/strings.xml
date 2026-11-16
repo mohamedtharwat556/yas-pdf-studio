@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">YAS PDF Studio</string>
+    <string name="title_activity_main">YAS PDF Studio</string>
+    <string name="package_name">com.yaspdf.studio</string>
+    <string name="custom_url_scheme">com.yaspdf.studio</string>
+</resources>

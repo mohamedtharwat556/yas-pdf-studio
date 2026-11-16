@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import Button from '../../components/ui/Button';
 import Notice from '../../components/ui/Notice';
 import StatusPill from '../../components/ui/StatusPill';
@@ -9,21 +9,57 @@ import { buildRawSummary, copyText, countByStatus } from '../../services/diagnos
 import { STATUS } from '../../services/diagnostics/status';
 import { statusLabel } from '../../utils/statusLabel';
 import { dictionary, DEFAULT_LANGUAGE } from '../../utils/i18n/dictionary';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, formatNumber } from '../../utils/format';
 
 function DiagnosticsScreen() {
   const { t, locale } = useApp();
   const { report, loading, error, rerun } = useDiagnostics();
   const [copied, setCopied] = useState(null);
+  const rawRef = useRef(null);
 
   const totals = useMemo(() => (report ? countByStatus(report) : null), [report]);
   const raw = useMemo(() => (report ? buildRawSummary(report, dictionary[DEFAULT_LANGUAGE]) : ''), [report]);
+  const rawLines = useMemo(() => (raw ? raw.split('\n').length : 0), [raw]);
+  const rawFields = useMemo(
+    () => (report ? report.groups.reduce((sum, group) => sum + group.items.length, 0) : 0),
+    [report],
+  );
 
   const copy = useCallback(async () => {
     const ok = await copyText(raw);
     setCopied(ok ? 'ok' : 'failed');
     if (ok) setTimeout(() => setCopied(null), 4000);
   }, [raw]);
+
+  // The report is written to a file so it can be attached to a rollout ticket without the clipboard, which
+  // some board browsers refuse to a page that was never given focus.
+  const download = useCallback(() => {
+    if (!raw) return;
+    try {
+      const stamp = new Date(report?.generatedAt || Date.now()).toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      const url = URL.createObjectURL(new Blob([raw], { type: 'text/plain;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `yas-device-report-${stamp}.txt`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setCopied('failed');
+    }
+  }, [raw, report]);
+
+  // Selecting the block by hand on a touch screen is fiddly, so a tap on the text takes the whole report.
+  const selectReport = useCallback(() => {
+    const node = rawRef.current;
+    const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
+    if (!node || !selection) return;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }, []);
 
   return (
     <div className="screen">
@@ -99,8 +135,47 @@ function DiagnosticsScreen() {
             <h2>{t('diag.raw.title')}</h2>
             <p>{t('diag.raw.body')}</p>
           </div>
+          <div className="diag-raw__actions">
+            <Button variant="outline" icon="download" onClick={download} disabled={!raw}>
+              {t('diag.raw.download')}
+            </Button>
+          </div>
         </div>
-        <code>{raw || '—'}</code>
+
+        <div className="row">
+          <span className="pill pill--unknown">
+            {t('diag.raw.version')}: v{__APP_VERSION__}
+          </span>
+          {report ? (
+            <span className="pill pill--unknown">
+              {t('diag.raw.generated')}: {formatDateTime(report.generatedAt, locale)}
+            </span>
+          ) : null}
+          <span className="pill pill--unknown">
+            {t('diag.raw.fields')}: {formatNumber(rawFields, locale)}
+          </span>
+          <span className="pill pill--unknown">
+            {t('diag.raw.lines')}: {formatNumber(rawLines, locale)}
+          </span>
+        </div>
+
+        <code
+          ref={rawRef}
+          className="diag-raw__text"
+          tabIndex={0}
+          aria-label={t('diag.raw.title')}
+          title={t('diag.raw.selectAll')}
+          onClick={selectReport}
+        >
+          {raw || '—'}
+        </code>
+
+        <div className="row">
+          <Button variant="ghost" icon="copy" onClick={selectReport} disabled={!raw}>
+            {t('diag.raw.selectAll')}
+          </Button>
+          <span className="field__hint">{t('diag.raw.hint')}</span>
+        </div>
       </section>
     </div>
   );

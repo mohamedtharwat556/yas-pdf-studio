@@ -2,12 +2,14 @@ import {
   applyHighEntropy,
   buildGroup,
   collectAppShell,
+  collectDevice,
   collectDisplay,
   collectEnvironment,
   collectInput,
   collectStorage,
   measureRefreshRate,
 } from './detectors';
+import { readDeviceProfile } from '../device/deviceProfile';
 import { STATUS } from './status';
 
 export async function runDiagnostics() {
@@ -35,7 +37,8 @@ export async function runDiagnostics() {
   const display = safe('display', collectDisplay, []);
   const input = safe('input', collectInput, []);
 
-  const [highEntropy, storage, appShell, refreshRate] = await Promise.all([
+  const [profile, highEntropy, storage, appShell, refreshRate] = await Promise.all([
+    safe('device', readDeviceProfile, null),
     safe('client-hints', () => applyHighEntropy(environment), environment),
     safe('storage', collectStorage, []),
     safe('app-shell', collectAppShell, []),
@@ -53,7 +56,9 @@ export async function runDiagnostics() {
     generatedAt: Date.now(),
     refreshRate,
     failures,
+    profile,
     groups: [
+      buildGroup('diag.group.device', collectDevice(profile || {})),
       buildGroup('diag.group.environment', environment.items),
       buildGroup('diag.group.display', displayRows),
       buildGroup('diag.group.input', await input),
@@ -75,7 +80,28 @@ export function countByStatus(report) {
 
 // English labels keep device reports comparable across classrooms regardless of the operator's UI language.
 export function buildRawSummary(report, labels = {}) {
-  const lines = [`YAS PDF Studio · device report · ${new Date(report.generatedAt).toISOString()}`];
+  const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'unknown';
+  const totals = countByStatus(report);
+  const findRow = (groupKey, id) =>
+    report.groups.find((group) => group.key === groupKey)?.items.find((row) => row.id === id);
+  // One line a rollout ticket can be triaged from without reading the whole dump: the machine, then the
+  // counts. A row the shell could not read is left out rather than written as a blank that looks broken.
+  const device = ['deviceOs', 'deviceCpu', 'deviceMemory', 'deviceDisk']
+    .map((id) => findRow('diag.group.device', id))
+    .filter((row) => row && row.status === STATUS.SUPPORTED)
+    .map((row) => `${labels[row.labelKey] || row.labelKey}=${row.value}`)
+    .join(' | ');
+
+  const lines = [
+    'YAS PDF Studio — device report',
+    `Version: v${appVersion}`,
+    `Generated: ${new Date(report.generatedAt).toISOString()}`,
+  ];
+  if (device) lines.push(`Device: ${device}`);
+  lines.push(
+    `Checks: ${totals.supported} supported · ${totals.unsupported} not supported · ${totals.unknown} unknown · ${totals.needsTesting} needs testing`,
+  );
+
   for (const group of report.groups) {
     lines.push('', `[${labels[group.key] || group.key}]`);
     for (const row of group.items) {

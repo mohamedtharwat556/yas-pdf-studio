@@ -193,6 +193,18 @@
   stroke-width: 2;
 }
 
+/* The wipe under the hand, drawn at the exact reach that is erasing. A translucent disc rather than a hard
+   ring so it reads as a shadow on the sheet, not as one more shape the teacher drew. */
+.ink__erase-hint {
+  fill: var(--brand-blue-soft);
+  fill-opacity: 0.22;
+  stroke: var(--brand-blue);
+  stroke-opacity: 0.5;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+
 /* Each kind of catch reads differently: a corner is a ring, a crossing is a diamond, the middle of a
    segment is a bar. A teacher glancing at the board sees what the magnet took hold of. */
 .ink__snap--intersection {

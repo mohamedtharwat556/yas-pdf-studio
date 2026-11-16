@@ -29,7 +29,6 @@ function TopBar({ online }) {
       </Link>
       <span className="shell__spacer" />
       <ConnectivityChip online={online} label={online ? t('common.online') : t('common.offline')} />
-      <span className="pill pill--unknown">{t('app.phase')}</span>
       <button
         type="button"
         className="btn btn--outline"

@@ -52,6 +52,16 @@
   gap: var(--space-2);
 }
 
+.diag-raw .card__title {
+  flex-wrap: wrap;
+}
+
+.diag-raw__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
 .diag-raw code {
   display: block;
   padding: var(--space-3);
@@ -63,6 +73,16 @@
   overflow-wrap: anywhere;
   word-break: break-word;
   font-family: 'Cascadia Mono', 'Segoe UI Mono', ui-monospace, monospace;
+}
+
+/* The report is long and has to be readable on a board: it scrolls inside the card instead of pushing the
+   rest of the screen down, and the whole block can be taken with one tap rather than a slow drag-select. */
+.diag-raw__text {
+  max-block-size: 46vh;
+  overflow: auto;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .touchpad {

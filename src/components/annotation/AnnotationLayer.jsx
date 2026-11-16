@@ -23,7 +23,7 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
   const [editing, setEditing] = useState(null);
 
   const items = ink.itemsForPage(pageNumber);
-  const { tool, styleFor, selectedId, snapOn, gridOn, gridStep, sides, aid, present } = draw;
+  const { tool, styleFor, selectedId, snapOn, gridOn, gridStep, sides, aid, present, palmErase, palmThreshold } = draw;
   const selected = tool === 'select' && selectedId ? findItem(items, selectedId) : null;
   // The ink is written in the page's own frame and stays there whatever the reader does to the sheet, so
   // the layer paints that frame and turns the whole group once: a stroke drawn before a page was turned
@@ -127,6 +127,8 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
     candidates,
     referenceLines,
     referenceAngles,
+    palmErase,
+    palmThreshold,
     ink,
     draw,
     labels,
@@ -134,7 +136,7 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
     editing,
     acceptEditor,
   });
-  const { draft, partial, notice, toUser, boxFor } = gestures;
+  const { draft, partial, notice, eraseHint, toUser, boxFor } = gestures;
 
   const visible = draft?.hide ? items.filter((item) => item.id !== draft.hide) : items;
   const preview = draft?.hide ? draft.item : null;
@@ -209,6 +211,9 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
           {markers && markers.length ? markers.map((point, index) => <rect key={`mark-${index}`} className="ink__vertex" x={point.x - handleSize * 0.4} y={point.y - handleSize * 0.4} width={handleSize * 0.8} height={handleSize * 0.8} vectorEffect="non-scaling-stroke" />) : null}
           {snapMarker ? (
             <circle className={`ink__snap ink__snap--${snapMarker.kind}`} cx={snapMarker.x} cy={snapMarker.y} r={unit(6)} vectorEffect="non-scaling-stroke" />
+          ) : null}
+          {eraseHint ? (
+            <circle className="ink__erase-hint" cx={eraseHint.point.x} cy={eraseHint.point.y} r={eraseHint.radius} vectorEffect="non-scaling-stroke" />
           ) : null}
           <PresentationLayer tool={tool} present={present} pageNumber={pageNumber} width={width} height={height} unit={unit} />
           {selection ? <SelectionOverlay selection={selection} handleSize={handleSize} /> : null}

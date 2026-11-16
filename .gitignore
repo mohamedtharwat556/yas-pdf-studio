@@ -15,3 +15,14 @@ release/
 probe-out/
 probe-out-sheets/
 test-files/
+
+# Scratch left behind by the headless checks and the build watchers: driver scripts, screenshots, reports
+# and logs. They are all dot-named, so one rule keeps every one of them out of the repository.
+scripts/.*
+.apk-build.log
+
+# Working notes written beside the project on this machine. They are a record of a session, not a part of
+# the studio, so they stay local.
+21.md
+انلا.md
+ففف.md

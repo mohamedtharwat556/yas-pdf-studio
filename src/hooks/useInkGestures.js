@@ -30,6 +30,16 @@ import { toSourcePoint, toVisualPoint } from '../engines/pages';
 
 const NOTICE_MS = 2000;
 
+// A fingertip contact is narrow in at least one dimension; the back of the hand or the palm lays down a
+// broad patch in both. Since boards disagree about how large they report a finger, the preference stays off
+// until the teacher opts in.
+const PALM_CONTACT_PX = 26;
+
+function isPalmContact(event, threshold) {
+  if (event.pointerType !== 'touch') return false;
+  return (event.width || 0) >= threshold && (event.height || 0) >= threshold;
+}
+
 // The pointer state machine. It owns the whole life of a gesture — what the finger started, what the page
 // answers with, and what gets written when it ends — and nothing about how any of it looks. Painters read
 // the items; this reads the pointer.
@@ -59,6 +69,8 @@ export default function useInkGestures({
   candidates,
   referenceLines,
   referenceAngles,
+  palmErase = false,
+  palmThreshold = PALM_CONTACT_PX,
   ink,
   draw,
   labels,
@@ -68,6 +80,7 @@ export default function useInkGestures({
 }) {
   const gestureRef = useRef(null);
   const gesturePointerRef = useRef(null);
+  const fallbackPointerRef = useRef(null);
   const draftRef = useRef(null);
   const frameRef = useRef(0);
   const partialRef = useRef(null);
@@ -75,6 +88,20 @@ export default function useInkGestures({
   const [draft, setDraft] = useState(null);
   const [partial, setPartial] = useState(null);
   const [notice, setNotice] = useState(null);
+  // Where the wipe is right now, in the page's own frame. The overlay paints it as a ring the width of the
+  // reach that is actually erasing, so a hand writing with a stylus can see what it is about to take out.
+  const [eraseHint, setEraseHint] = useState(null);
+
+  useEffect(
+    () => () => {
+      const fallback = fallbackPointerRef.current;
+      if (!fallback) return;
+      window.removeEventListener('pointerup', fallback);
+      window.removeEventListener('pointercancel', fallback);
+      fallbackPointerRef.current = null;
+    },
+    [],
+  );
 
   const selected = tool === 'select' && draw.selectedId ? findItem(items, draw.selectedId) : null;
 
@@ -261,7 +288,30 @@ export default function useInkGestures({
       } catch {
         // The pointer is already gone; the gesture simply ends with the event that follows.
       }
+      const fallback = (ended) => {
+        if (ended.pointerId !== event.pointerId) return;
+        if (ended.type === 'pointerup') onPointerUp(ended);
+        else onPointerCancel(ended);
+      };
+      fallbackPointerRef.current = fallback;
+      // A few touch drivers release capture on the page before dispatching the final event. The window
+      // listener runs after React's target handler, so it only closes gestures the page did not receive.
+      window.addEventListener('pointerup', fallback);
+      window.addEventListener('pointercancel', fallback);
     };
+
+    // The back of the hand wipes the board the way a palm erases a whiteboard: the contact is wide and
+    // it erases whatever it passes over, regardless of the tool the teacher left selected. A wide
+    // reach catches strokes that sit just under the edge of the hand.
+    if (touch && palmErase && isPalmContact(event, palmThreshold)) {
+      capture();
+      const gesture = { kind: 'erase', before: items, palm: true };
+      gestureRef.current = gesture;
+      const reach = unit(28);
+      setEraseHint({ point, radius: reach });
+      eraseAt(point, reach, gesture);
+      return;
+    }
 
     if (PRESENTATION_TOOLS.includes(tool)) {
       // A presentation tool never writes a stroke: the press moves what the teacher is pointing with — the
@@ -311,6 +361,7 @@ export default function useInkGestures({
       capture();
       const gesture = { kind: 'erase', before: items };
       gestureRef.current = gesture;
+      setEraseHint({ point, radius: reach });
       eraseAt(point, reach, gesture);
       return;
     }
@@ -485,7 +536,11 @@ export default function useInkGestures({
       return;
     }
     if (gesture.kind === 'erase') {
-      eraseAt(point, unit(event.pointerType === 'touch' ? 13 : 7), gesture);
+      // A palm uses the same wide reach it started with so the wipe under the hand keeps erasing.
+      const reach = gesture.palm ? unit(28) : unit(event.pointerType === 'touch' ? 13 : 7);
+      setEraseHint({ point, radius: reach });
+      eraseAt(point, reach, gesture);
+      return;
     }
   };
 
@@ -494,6 +549,12 @@ export default function useInkGestures({
   const closeGesture = useCallback(() => {
     gestureRef.current = null;
     gesturePointerRef.current = null;
+    setEraseHint(null);
+    if (fallbackPointerRef.current) {
+      window.removeEventListener('pointerup', fallbackPointerRef.current);
+      window.removeEventListener('pointercancel', fallbackPointerRef.current);
+      fallbackPointerRef.current = null;
+    }
     dropDraft();
   }, [dropDraft]);
 
@@ -611,6 +672,7 @@ export default function useInkGestures({
     draft,
     partial,
     notice,
+    eraseHint,
     toUser,
     boxFor,
     clearPartial,

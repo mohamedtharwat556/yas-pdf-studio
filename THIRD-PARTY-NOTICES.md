@@ -150,3 +150,16 @@ DEALINGS IN THE FONT SOFTWARE.
 ## React, React DOM, React Router — MIT
 
 Bundled into the application JavaScript; license texts are available in `node_modules`.
+
+<!-- ocr-assets -->
+## Tesseract OCR (`tesseract.js`, `tesseract.js-core`, `@tesseract.js-data/*`) — Apache License 2.0
+
+Copyright the Tesseract OCR authors and contributors. <https://github.com/naptha/tesseract.js>
+
+The engine, its WebAssembly core and the English/Arabic traineddata are copied verbatim into
+`public/ocr` so that OCR runs without a network. `public/ocr/core/LICENSE` holds the full
+Apache 2.0 text and must ship with every distribution, together with the bundled-dependency
+notices in `public/ocr/worker.min.js.LICENSE.txt` (MIT, BSD-3-Clause and zlib components).
+
+Language models: eng.traineddata.gz, ara.traineddata.gz from `4.0.0_best_int` of the
+tessdata packages, redistributed under the Apache License 2.0.

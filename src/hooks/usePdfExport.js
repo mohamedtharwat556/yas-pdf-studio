@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { isBoardPage } from '../engines/annotation/board.js';
+import { createLessonPackage } from '../engines/export/lessonPackage.js';
 import { loadAllAnnotationLayers } from '../services/db/annotations.js';
 import { readDocumentBlob } from '../services/db/documents.js';
 import { exportFileName, saveBlob } from '../services/files/download.js';
@@ -27,56 +28,93 @@ async function collectInk(documentId, layers) {
   return items;
 }
 
-export default function usePdfExport({ documentId, documentName, blob, ink, language, suffix, includeInk = true }) {
+export default function usePdfExport({ documentId, documentName, blob, ink, language, suffix, includeInk = true, pageCount = 0 }) {
   const [state, setState] = useState(IDLE);
   const busyRef = useRef(false);
 
-  const run = useCallback(async () => {
-    if (!documentId || busyRef.current) return null;
-    busyRef.current = true;
-    setState({ status: 'busy', progress: { done: 0, total: 1 }, result: null, error: null });
-    try {
-      ink?.flush?.();
-      const items = await collectInk(documentId, ink?.layers);
-      const source = blob || (await readDocumentBlob(documentId));
-      if (!source) {
-        // The library row survived but its file bytes did not, so there is nothing to write ink onto.
-        const missing = new Error('The original file is not in local storage.');
-        missing.code = 'noblob';
-        throw missing;
+  // Every export starts the same way — flush the pen, gather the ink from memory and from the database, and
+  // find the original bytes — so that shared half lives here and each format only describes what it writes.
+  const perform = useCallback(
+    async (build) => {
+      if (!documentId || busyRef.current) return null;
+      busyRef.current = true;
+      setState({ status: 'busy', progress: { done: 0, total: 1 }, result: null, error: null });
+      try {
+        ink?.flush?.();
+        const items = await collectInk(documentId, ink?.layers);
+        const source = blob || (await readDocumentBlob(documentId));
+        if (!source) {
+          // The library row survived but its file bytes did not, so there is nothing to write.
+          const missing = new Error('The original file is not in local storage.');
+          missing.code = 'noblob';
+          throw missing;
+        }
+        const built = await build({ source, items });
+        const saved = await saveBlob(built.blob, built.filename);
+        const next = {
+          status: saved ? 'done' : 'blocked',
+          progress: null,
+          result: { ...built.result, filename: built.filename, bytes: built.blob.size },
+          error: null,
+        };
+        setState(next);
+        return next;
+      } catch (error) {
+        setState({ status: 'error', progress: null, result: null, error: { code: error?.code || 'unknown', message: error?.message || 'Export failed' } });
+        return null;
+      } finally {
+        busyRef.current = false;
       }
-      // pdf-lib is a few hundred kilobytes and a board only needs it once a teacher presses Export, so the
-      // engine is fetched on demand instead of riding along with the workspace.
-      const { exportAnnotatedPdf } = await import('../engines/export/pdfExporter.js');
-      const result = await exportAnnotatedPdf({
-        source,
-        items: includeInk ? items : [],
-        documentName,
-        fallbackLanguage: language === 'ar' ? 'ar-EG' : 'en-US',
-        onProgress: (progress) => setState((current) => ({ ...current, progress })),
-        includeInk,
-      });
-      const filename = exportFileName(documentName, suffix);
-      const saved = saveBlob(result.blob, filename);
-      const next = {
-        status: saved ? 'done' : 'blocked',
-        progress: null,
-        result: { ...result.stats, filename, bytes: result.blob.size, language: result.language },
-        error: null,
-      };
-      setState(next);
-      return next;
-    } catch (error) {
-      setState({ status: 'error', progress: null, result: null, error: { code: error?.code || 'unknown', message: error?.message || 'Export failed' } });
-      return null;
-    } finally {
-      busyRef.current = false;
-    }
-  }, [documentId, documentName, blob, ink, language, suffix, includeInk]);
+    },
+    [documentId, blob, ink]
+  );
+
+  const run = useCallback(
+    () =>
+      perform(async ({ source, items }) => {
+        // pdf-lib is a few hundred kilobytes and a board only needs it once a teacher presses Export, so the
+        // engine is fetched on demand instead of riding along with the workspace.
+        const { exportAnnotatedPdf } = await import('../engines/export/pdfExporter.js');
+        const out = await exportAnnotatedPdf({
+          source,
+          items: includeInk ? items : [],
+          documentName,
+          fallbackLanguage: language === 'ar' ? 'ar-EG' : 'en-US',
+          onProgress: (progress) => setState((current) => ({ ...current, progress })),
+          includeInk,
+        });
+        return {
+          blob: out.blob,
+          filename: exportFileName(documentName, suffix),
+          result: { ...out.stats, language: out.language },
+        };
+      }),
+    [perform, documentName, suffix, language, includeInk]
+  );
+
+  // A lesson package is the lesson rather than a picture of it: the untouched document, the ink as data and
+  // a small manifest, in one file a teacher can carry to another machine and open again here.
+  const runLesson = useCallback(
+    () =>
+      perform(async ({ source, items }) => {
+        const pkg = await createLessonPackage({
+          pdfBlob: source,
+          pdfName: exportFileName(documentName, '', 'pdf'),
+          ink: items,
+          metadata: { pageCount, language: language === 'ar' ? 'ar-EG' : 'en-US' },
+        });
+        return {
+          blob: pkg.blob,
+          filename: exportFileName(documentName, suffix, 'zip'),
+          result: { kind: 'lesson', inkedPages: pkg.manifest.ink.pages, items: pkg.manifest.ink.items },
+        };
+      }),
+    [perform, documentName, suffix, pageCount, language]
+  );
 
   const dismiss = useCallback(() => setState(IDLE), []);
 
-  return useMemo(() => ({ ...state, run, dismiss, busy: state.status === 'busy' }), [state, run, dismiss]);
+  return useMemo(() => ({ ...state, run, runLesson, dismiss, busy: state.status === 'busy' }), [state, run, runLesson, dismiss]);
 }
 
 // Export current page or range as PNG/JPG images
@@ -127,63 +165,4 @@ export async function exportPageImages({ pages = [], format = 'png', scale = 2, 
   }
   
   return images.length > 0 ? images : null;
-}
-
-
-// Create a lesson package: metadata + PDF + ink JSON
-// Note: Full ZIP compression requires jszip library (optional dependency)
-export function createLessonPackage({ pdfBlob, pdfName, ink, metadata = {} }) {
-  if (!pdfBlob || !pdfName) return null;
-  
-  // Create metadata file
-  const meta = {
-    version: '1.0',
-    format: 'yas-lesson-package',
-    created: new Date().toISOString(),
-    pdfName,
-    pdfSize: pdfBlob.size,
-    ...metadata,
-  };
-  
-  // Prepare ink data structure
-  const inkData = {
-    version: '1.0',
-    items: Array.isArray(ink) ? ink : [],
-    pageCount: metadata.pageCount || 0,
-    timestamp: new Date().toISOString(),
-  };
-  
-  // Return package components (ZIP encoding requires jszip library)
-  return {
-    metadata: meta,
-    inkData,
-    files: [
-      {
-        name: 'metadata.json',
-        blob: new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' }),
-      },
-      {
-        name: 'ink.json',
-        blob: new Blob([JSON.stringify(inkData, null, 2)], { type: 'application/json' }),
-      },
-      {
-        name: pdfName,
-        blob: pdfBlob,
-      },
-    ],
-  };
-}
-
-// Legacy: package as separate files (download individually or await ZIP library)
-export async function downloadLessonPackageFiles(pkg, documentName) {
-  if (!pkg || !pkg.files) return false;
-  
-  let allDownloaded = true;
-  for (const file of pkg.files) {
-    const filename = file.name.includes('.') ? file.name : `${documentName}-${file.name}`;
-    const saved = saveBlob(file.blob, filename);
-    if (!saved) allDownloaded = false;
-  }
-  
-  return allDownloaded;
 }

@@ -1,0 +1,12 @@
+{
+  "appId": "com.yaspdf.studio",
+  "appName": "YAS PDF Studio",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#f4f6f9",
+    "allowMixedContent": false
+  }
+}

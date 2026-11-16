@@ -4,7 +4,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // The PDF.js worker is emitted as an .mjs asset and the base-14 font programs are copied into
 // public/pdfjs: both must be precached, otherwise a board with no network gets a shell but blank pages.
-const shellAssets = '**/*.{js,mjs,css,html,svg,png,ico,webmanifest,pfb,ttf}';
+// The OCR assets in public/ocr are precached for the same reason — the traineddata is gzip, so `.gz`
+// has to be listed too, otherwise the first scan on a disconnected board fails on a language model.
+const shellAssets = '**/*.{js,mjs,css,html,svg,png,ico,webmanifest,pfb,ttf,gz}';
 
 export default defineConfig({
   plugins: [

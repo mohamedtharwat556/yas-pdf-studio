@@ -61,22 +61,18 @@
   min-height: 0;
 }
 
-/* The scientific panel is a third column, not a dialog: the sum being worked out is on the sheet beside it.
-   It gets a fixed band and the page keeps everything left over, so opening it never resizes the canvas. */
+/* The scientific panel now floats over the sheet (see calc.css), so opening it no longer reserves a
+   column — the canvas keeps the full width and the teacher drags the panel where they need it. */
 .ws__body--calc {
-  grid-template-columns: auto minmax(268px, 20rem) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
-/* Below this width a third column would leave the sheet narrower than an A4 page at readable zoom, so the
-   panel takes its own strip under the rail and the page keeps the rest of the screen. */
+/* Below this width the rail sits above the canvas and the floating panel is sized to the viewport in
+   calc.css, so the page keeps every pixel it can get. */
 @media (max-width: 1180px) {
   .ws__body--calc {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-
-  .ws__body--calc .calc {
-    max-block-size: 46vh;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 }
 
@@ -122,6 +118,104 @@
   /* The board is laid over this area rather than in place of the viewer, so the viewer keeps its scroll
      position while the teacher writes. That only works if this box is the board's containing block. */
   position: relative;
+}
+
+/* The calculator's own switch: one small round button parked in the corner of the sheet, so the panel is a
+   tap away without a labelled button taking a seat in the toolbar. It rides above the page and the board (so
+   it stays reachable while the teacher writes) but under the panel itself, which floats above everything. */
+.ws__fab {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-end: var(--space-4);
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-size);
+  block-size: var(--touch-size);
+  padding: 0;
+  border: 1px solid var(--border-brand);
+  border-radius: 50%;
+  background: var(--surface-brand);
+  color: var(--text-on-brand);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+
+.ws__fab:focus-visible {
+  outline: 3px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ws__fab:hover {
+    background: var(--brand-blue-hover);
+  }
+}
+
+.ws__fab[aria-pressed='true'] {
+  background: var(--brand-blue-strong);
+}
+
+/* The palette switch rides beside the calculator's. It borrows the calculator button's shape through the
+   .ws__fab class but is placed by this wrapper instead, so the panel it opens has a box to anchor to. */
+.ws__quick {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-end: calc(var(--space-4) + var(--touch-size) + var(--space-2));
+  z-index: 7;
+  display: grid;
+  inline-size: var(--touch-size);
+  block-size: var(--touch-size);
+}
+
+.ws__quick .ws__fab {
+  position: static;
+  inset: auto;
+}
+
+/* The dot is the swatch the teacher is drawing with, so the button answers "what colour am I on" before it
+   is pressed — the same question the rail's pressed swatch answers, without reading it. */
+.ws__quick-dot {
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline-start: -1px;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 2px solid var(--surface-panel);
+  border-radius: 50%;
+}
+
+.ws__quick-panel {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.ws__quick-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* The rail sizes its swatches from the rail's own width, and the panel has none of its own, so the grids
+   are measured here rather than shrinking to their borders. Two rows of three swatches and two rows of two
+   nibs is the same reading order the rail uses. */
+.ws__quick-panel .ws__swatches {
+  grid-template-columns: repeat(3, var(--space-6));
+}
+
+.ws__quick-panel .ws__widths {
+  grid-template-columns: repeat(2, var(--space-6));
 }
 
 /* Phase C: the whiteboard. A surface of its own, letterboxed into the space the rail left free, with the

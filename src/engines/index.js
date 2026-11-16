@@ -1,4 +1,5 @@
 import { pdfEngineStatus } from './pdf/status';
+import { ocrEngineStatus } from './ocr/status';
 import { drawingEngineStatus } from './drawing';
 import { annotationEngineStatus } from './annotation';
 import { geometryEngineStatus } from './geometry';
@@ -6,6 +7,7 @@ import { exportEngineStatus } from './export/status';
 
 export const ENGINES = [
   pdfEngineStatus,
+  ocrEngineStatus,
   drawingEngineStatus,
   annotationEngineStatus,
   geometryEngineStatus,
@@ -22,7 +24,7 @@ export const PHASE_SCOPE = {
   pdfNavigation: 'implemented',
   pdfZoom: 'implemented',
   pdfSearch: 'implemented',
-  pdfOcr: 'not-implemented',
+  pdfOcr: 'implemented',
   drawing: 'implemented',
   annotations: 'implemented',
   geometry: 'implemented',
@@ -31,6 +33,7 @@ export const PHASE_SCOPE = {
 
 export {
   pdfEngineStatus,
+  ocrEngineStatus,
   drawingEngineStatus,
   annotationEngineStatus,
   geometryEngineStatus,

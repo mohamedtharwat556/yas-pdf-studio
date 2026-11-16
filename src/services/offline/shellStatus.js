@@ -3,6 +3,12 @@ let shellRegistration = null;
 
 export function registerShell() {
   if (registrationPromise) return registrationPromise;
+  // Inside the packaged tablet app the shell is already on disk, so a service worker can only add a
+  // second caching layer in front of it; the WebView does not run one reliably anyway.
+  if (isNativeShell()) {
+    registrationPromise = Promise.resolve(null);
+    return registrationPromise;
+  }
   registrationPromise = import('virtual:pwa-register')
     .then(({ registerSW }) =>
       registerSW({
@@ -19,6 +25,10 @@ export function registerShell() {
     )
     .catch(() => null);
   return registrationPromise;
+}
+
+function isNativeShell() {
+  return typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
 }
 
 function notifyShellUpdated() {

@@ -29,13 +29,6 @@ const GEOMETRY = [
   { id: 'protractor', icon: 'protractor', key: 'Q', labelKey: 'ws.tool.protractor', aid: true },
 ];
 
-const HISTORY = [
-  { id: 'undo', icon: 'undo', labelKey: 'ws.tool.undo' },
-  { id: 'redo', icon: 'redo', labelKey: 'ws.tool.redo' },
-];
-
-// Presentation tools point at the sheet instead of writing on it. They sit in their own group because the
-// rail has to say — without a word of explanation — that what is picked here never lands in the saved file.
 const PRESENTATION = [
   { id: 'laser', icon: 'laser', labelKey: 'ws.tool.laser', tipKey: 'ws.present.laser.tip' },
   { id: 'spotlight', icon: 'spotlight', labelKey: 'ws.tool.spotlight', tipKey: 'ws.present.spotlight.tip' },
@@ -76,7 +69,7 @@ function RailTile({ id, icon, caption, hint, active, disabled, onPick }) {
   );
 }
 
-function ToolsSidebar({ draw, ink, enabled, boardOpen, onToggleBoard }) {
+function ToolsSidebar({ draw, enabled, boardOpen, onToggleBoard }) {
   const { t } = useApp();
   const { tool, style, widths, palette, sides, setSides, snapOn, gridOn, gridStep } = draw;
   const gridLabel = GRID_SPACINGS.find((entry) => entry.pt === gridStep)?.labelKey || 'ws.grid.normal';
@@ -251,21 +244,6 @@ function ToolsSidebar({ draw, ink, enabled, boardOpen, onToggleBoard }) {
         >
           +
         </button>
-      </div>
-
-      <div className="ws__rail-group ws__rail-group--history">
-        {HISTORY.map((entry) => (
-          <RailButton
-            key={entry.id}
-            id={entry.id}
-            icon={entry.icon}
-            caption={t(entry.labelKey)}
-            hint={t(entry.labelKey)}
-            active={false}
-            disabled={enabled ? (entry.id === 'undo' ? !ink.canUndo : !ink.canRedo) : true}
-            onPick={entry.id === 'undo' ? ink.undo : ink.redo}
-          />
-        ))}
       </div>
 
       <p className="ws__sidebar-note">{t('ws.tools.note')}</p>

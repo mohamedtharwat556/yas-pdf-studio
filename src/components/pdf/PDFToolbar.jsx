@@ -13,6 +13,9 @@ function PDFToolbar({
   onToggleSearch,
   thumbsOpen,
   onToggleThumbs,
+  ocr,
+  onRunOcr,
+  onCancelOcr,
   chromeVisible,
   onToggleChrome,
   currentPage,
@@ -34,6 +37,15 @@ function PDFToolbar({
           </Button>
           <Button variant={thumbsOpen ? 'primary' : 'ghost'} icon="layers" onClick={onToggleThumbs} title={t('pdf.thumbs.tip')}>
             {t('pdf.thumbs.label')}
+          </Button>
+          <Button
+            variant={ocr.running ? 'primary' : 'ghost'}
+            icon="typography"
+            onClick={onRunOcr}
+            disabled={!ocr.available || ocr.running || ocr.pending === 0}
+            title={ocr.available ? t('pdf.ocr.tip') : t('pdf.ocr.unsupported')}
+          >
+            {t('pdf.ocr.label')}
           </Button>
         </div>
       )}
@@ -60,6 +72,27 @@ function PDFToolbar({
           aria-pressed={chromeVisible}
         />
       </div>
+
+      {chromeVisible && ocr.message ? (
+        <p className={`pdf__status pdf__status--ocr ${ocr.tone === 'warn' ? 'pdf__status-warn' : ''}`} aria-live="polite">
+          <span>{ocr.message}</span>
+          {ocr.running ? (
+            <>
+              <span className="dot-sep" />
+              <span>
+                {tn(ocr.progress.done)} / {tn(ocr.progress.total)}
+              </span>
+              <Button
+                variant="ghost"
+                icon="close"
+                onClick={onCancelOcr}
+                title={t('pdf.ocr.cancel')}
+                aria-label={t('pdf.ocr.cancel')}
+              />
+            </>
+          ) : null}
+        </p>
+      ) : null}
 
       {chromeVisible && status ? (
         <p className="pdf__status">

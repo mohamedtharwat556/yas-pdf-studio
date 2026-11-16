@@ -216,6 +216,73 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
 
   const inputRef = useRef(null);
 
+  // The panel floats over the sheet so the teacher can park it beside the sum they are working on instead
+  // of losing a strip of the page to it. The position is remembered between sessions so a board set up for
+  // one lesson stays put for the next.
+  const [panelPos, setPanelPos] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('yas.calc.position'));
+      if (stored && typeof stored.x === 'number' && typeof stored.y === 'number') return stored;
+    } catch {
+      // A corrupt value falls through to the CSS default and is overwritten on the first drag.
+    }
+    return null;
+  });
+  const panelPosRef = useRef(panelPos);
+  useEffect(() => {
+    panelPosRef.current = panelPos;
+  }, [panelPos]);
+  const dragRef = useRef(null);
+
+  const onHeaderPointerDown = useCallback((event) => {
+    // Buttons inside the header (the close control) keep their own clicks; only the title bar drags.
+    if (event.target.closest('button')) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const header = event.currentTarget;
+    const panel = header.closest('.calc');
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      origX: rect.left,
+      origY: rect.top,
+    };
+    try {
+      header.setPointerCapture(event.pointerId);
+    } catch {
+      // Capture is a convenience; the move handler still tracks the pointer id without it.
+    }
+  }, []);
+
+  const onHeaderPointerMove = useCallback((event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    // Keep at least a sliver of the title bar on screen so the panel can always be grabbed again.
+    const maxX = Math.max(0, window.innerWidth - 140);
+    const maxY = Math.max(0, window.innerHeight - 64);
+    const x = Math.max(0, Math.min(maxX, drag.origX + (event.clientX - drag.startX)));
+    const y = Math.max(0, Math.min(maxY, drag.origY + (event.clientY - drag.startY)));
+    setPanelPos({ x, y });
+  }, []);
+
+  const onHeaderPointerUp = useCallback((event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Ignore: the pointer may already be released by the browser.
+    }
+    try {
+      if (panelPosRef.current) localStorage.setItem('yas.calc.position', JSON.stringify(panelPosRef.current));
+    } catch {
+      // Storage can be unavailable (private mode); the in-memory position still applies this session.
+    }
+  }, []);
+
   useEffect(() => {
     if (!open) return undefined;
     const frame = requestAnimationFrame(() => inputRef.current?.focus());
@@ -789,9 +856,19 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
 
   if (!open) return null;
 
+  const panelStyle = panelPos
+    ? { left: `${panelPos.x}px`, top: `${panelPos.y}px`, right: 'auto' }
+    : undefined;
+
   return (
-    <aside className="calc" aria-label={t('calc.title')}>
-      <header className="calc__head">
+    <aside className="calc" aria-label={t('calc.title')} style={panelStyle}>
+      <header
+        className="calc__head"
+        onPointerDown={onHeaderPointerDown}
+        onPointerMove={onHeaderPointerMove}
+        onPointerUp={onHeaderPointerUp}
+        onPointerCancel={onHeaderPointerUp}
+      >
         <span className="calc__title">
           <Icon name="calculator" size={20} />
           {t('calc.title')}

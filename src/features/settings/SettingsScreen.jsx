@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import Notice from '../../components/ui/Notice';
@@ -11,9 +11,11 @@ import useShellStatus from '../../hooks/useShellStatus';
 import { clearDocuments } from '../../services/db/documents';
 import { readPersistenceStatus, readStorageEstimate } from '../../services/offline/shellStatus';
 import { getInstallStatusSnapshot } from '../../services/offline/installStatus';
+import { deviceSummary, readDeviceProfile } from '../../services/device/deviceProfile';
 import { STATUS } from '../../services/diagnostics/status';
 import { statusLabel } from '../../utils/statusLabel';
 import { ENGINES } from '../../engines';
+import { PALM_ERASE_LEVEL_KEYS } from '../../services/db/settings';
 import { formatBytes, formatNumber } from '../../utils/format';
 import { LANGUAGES } from '../../utils/i18n/dictionary';
 
@@ -36,7 +38,10 @@ function SettingsScreen() {
   const { shell, installApp } = useShellStatus();
   const [estimate, setEstimate] = useState(null);
   const [persist, setPersist] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  const device = useMemo(() => deviceSummary(profile || {}, locale), [profile, locale]);
 
   const install = getInstallStatusSnapshot();
   // Same verdict as the diagnostics screen: a missing grant is board-dependent, not a missing API.
@@ -50,6 +55,18 @@ function SettingsScreen() {
   useEffect(() => {
     refreshStorage();
   }, [refreshStorage]);
+
+  // The device profile is read once per visit: a board does not change its operating system or lose disk
+  // space while the settings screen is open, and the reader is a round trip to the main process.
+  useEffect(() => {
+    let alive = true;
+    readDeviceProfile().then((value) => {
+      if (alive) setProfile(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const clearLibrary = useCallback(async () => {
     await clearDocuments();
@@ -108,6 +125,24 @@ function SettingsScreen() {
           label={t('settings.contrast')}
           hint={t('settings.contrastHint')}
         />
+
+        <Switch
+          checked={settings.palmErase !== false}
+          onChange={(value) => update('palmErase', value)}
+          label={t('settings.palmErase')}
+          hint={t('settings.palmEraseHint')}
+        />
+
+        {settings.palmErase !== false ? (
+          <SettingBlock title={t('settings.palmSensitivity')} hint={t('settings.palmSensitivityHint')}>
+            <Segmented
+              ariaLabel={t('settings.palmSensitivity')}
+              value={settings.palmSensitivity}
+              onChange={(value) => update('palmSensitivity', value)}
+              options={PALM_ERASE_LEVEL_KEYS.map((value) => ({ value, label: t(`palm.${value}`) }))}
+            />
+          </SettingBlock>
+        ) : null}
       </section>
 
       <section className="card">
@@ -123,6 +158,9 @@ function SettingsScreen() {
           </span>
           <span className="pill pill--unknown">
             {t('settings.librarySize')}: {estimate ? `${formatBytes(estimate.usage, locale)} / ${formatBytes(estimate.quota, locale)}` : '—'}
+          </span>
+          <span className="pill pill--unknown">
+            {t('settings.deviceDiskFree')}: {device.disk || '—'}
           </span>
         </div>
         {library.error ? <Notice tone="error">{library.error}</Notice> : null}
@@ -143,6 +181,43 @@ function SettingsScreen() {
             </Button>
           )}
         </div>
+      </section>
+
+      <section className="card">
+        <div className="card__title">
+          <span className="card__icon">
+            <Icon name="monitor" size={22} />
+          </span>
+          <h2>{t('settings.device')}</h2>
+        </div>
+        <ul className="list">
+          <li className="list__row">
+            <strong style={{ flex: '1 1 160px' }}>{t('diag.device.os')}</strong>
+            <span className="card__meta" style={{ flex: '2 1 320px' }}>
+              {device.os || '—'}
+              {device.osNote ? ` · ${device.osNote}` : ''}
+            </span>
+          </li>
+          <li className="list__row">
+            <strong style={{ flex: '1 1 160px' }}>{t('diag.device.cpu')}</strong>
+            <span className="card__meta" style={{ flex: '2 1 320px' }}>
+              {device.cpu || '—'}
+            </span>
+          </li>
+          <li className="list__row">
+            <strong style={{ flex: '1 1 160px' }}>{t('diag.device.memory')}</strong>
+            <span className="card__meta" style={{ flex: '2 1 320px' }}>
+              {device.memory || '—'}
+            </span>
+          </li>
+          <li className="list__row">
+            <strong style={{ flex: '1 1 160px' }}>{t('diag.device.disk')}</strong>
+            <span className="card__meta" style={{ flex: '2 1 320px' }}>
+              {device.disk ? `${device.disk}${device.diskPath ? ` · ${device.diskPath}` : ''}` : '—'}
+            </span>
+          </li>
+        </ul>
+        <span className="field__hint">{t('settings.deviceHint')}</span>
       </section>
 
       <section className="card">

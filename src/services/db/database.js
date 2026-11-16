@@ -1,5 +1,5 @@
 export const DB_NAME = 'yas-pdf-studio';
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export const STORES = {
   documents: 'documents',
@@ -8,6 +8,7 @@ export const STORES = {
   settings: 'settings',
   probes: 'probes',
   assets: 'assets',
+  ocrText: 'ocrText',
 };
 
 // A page is keyed by its `pageId`, not by its position in the file. The identifier is handed out once
@@ -57,6 +58,7 @@ function createConnection() {
       if (event.oldVersion < 1) applyVersion1(db);
       if (event.oldVersion < 2) applyVersion2(db, transaction);
       if (event.oldVersion < 3) applyVersion3(db);
+      if (event.oldVersion < 4) applyVersion4(db);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new DatabaseUnavailableError('IndexedDB open failed.'));
@@ -115,6 +117,17 @@ function applyVersion3(db) {
   if (db.objectStoreNames.contains(STORES.assets)) return;
   const assets = db.createObjectStore(STORES.assets, { keyPath: 'id' });
   assets.createIndex('byDocumentId', 'documentId');
+}
+
+// Version 4 adds one store for the text recognised on a scanned page. It is keyed by `pageId` for the
+// same reason the ink is: the text belongs to the page, not to its position, so reordering the file
+// keeps the recognition attached to the sheet it was read from. Nothing existing is touched, so a
+// version-1, -2 or -3 library opens with every row exactly where it was.
+function applyVersion4(db) {
+  if (db.objectStoreNames.contains(STORES.ocrText)) return;
+  const ocrText = db.createObjectStore(STORES.ocrText, { keyPath: PAGE_KEY_PATH });
+  ocrText.createIndex('byDocumentId', 'documentId');
+  ocrText.createIndex('byDocumentPage', ['documentId', 'pageNumber']);
 }
 
 function rekeyByPageId(db, transaction, storeName) {
