@@ -42,7 +42,7 @@ function PDFToolbar({
             variant={ocr.running ? 'primary' : 'ghost'}
             icon="typography"
             onClick={onRunOcr}
-            disabled={!ocr.available || ocr.running || ocr.pending === 0}
+            disabled={!ocr.available || ocr.running}
             title={ocr.available ? t('pdf.ocr.tip') : t('pdf.ocr.unsupported')}
           >
             {t('pdf.ocr.label')}

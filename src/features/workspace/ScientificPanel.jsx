@@ -596,7 +596,17 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
               aria-pressed={key.action === 'shift' ? shift : undefined}
               title={key.title ? t(key.title) : undefined}
               aria-label={shift && key.shift ? t(key.shift.aria) : keyName(key)}
-              onClick={() => pressKey(key)}
+              // A key answers the moment it is touched. On a board a click only arrives if the finger
+              // lifts without moving, so a slightly shaky press was lost and the keys felt heavy.
+              onPointerDown={(event) => {
+                if (event.pointerType === 'mouse' && event.button !== 0) return;
+                event.preventDefault();
+                pressKey(key);
+              }}
+              // Keyboard activation (Enter, Space) still arrives as a click with no pointer behind it.
+              onClick={(event) => {
+                if (event.detail === 0) pressKey(key);
+              }}
             >
               <span className="keypad__legend" aria-hidden="true">
                 {key.shift ? key.shift.label : ''}

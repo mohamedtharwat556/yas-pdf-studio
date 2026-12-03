@@ -236,23 +236,15 @@ function SettingsScreen() {
           />
         </SettingBlock>
 
-        <Switch
-          checked={settings.palmErase === true}
-          onChange={(value) => update('palmErase', value)}
-          label={t('settings.palmErase')}
-          hint={t('settings.palmEraseHint')}
-        />
-
-        {settings.palmErase === true ? (
-          <SettingBlock title={t('settings.palmSensitivity')} hint={t('settings.palmSensitivityHint')}>
-            <Segmented
-              ariaLabel={t('settings.palmSensitivity')}
-              value={settings.palmSensitivity}
-              onChange={(value) => update('palmSensitivity', value)}
-              options={PALM_ERASE_LEVEL_KEYS.map((value) => ({ value, label: t(`palm.${value}`) }))}
-            />
-          </SettingBlock>
-        ) : null}
+        {/* Palm erase is always on; only how big a hand has to be is left to the teacher. */}
+        <SettingBlock title={t('settings.palmSensitivity')} hint={t('settings.palmSensitivityHint')}>
+          <Segmented
+            ariaLabel={t('settings.palmSensitivity')}
+            value={settings.palmSensitivity}
+            onChange={(value) => update('palmSensitivity', value)}
+            options={PALM_ERASE_LEVEL_KEYS.map((value) => ({ value, label: t(`palm.${value}`) }))}
+          />
+        </SettingBlock>
 
         <SettingBlock title={t('touchtest.title')} hint={t('touchtest.hint')}>
           <TouchTester t={t} settings={settings} />

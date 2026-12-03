@@ -489,3 +489,5 @@
 
 .lic__bar--update { background: #e6f4ea; color: #14532d; border-bottom-color: #86efac; }
 .lic__bar-close { margin-inline-start: 8px; border: 0; background: transparent; font-size: 1.2rem; cursor: pointer; color: inherit; }
+
+.touchtest__raw { font: 0.75rem/1.4 ui-monospace, Consolas, monospace; opacity: 0.75; }

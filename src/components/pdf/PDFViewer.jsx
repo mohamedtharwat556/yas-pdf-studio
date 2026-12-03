@@ -419,7 +419,16 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     });
   }, []);
 
+  // Pressing the button on a sheet that already has its words (a typed PDF, or a scan read before) used to
+  // do nothing at all, which on a board reads as "broken". It now says why and what to do instead.
+  const [ocrNothing, setOcrNothing] = useState(false);
   const runOcr = useCallback(() => {
+    if (!ocrTargets.length) {
+      setOcrNothing(true);
+      setTimeout(() => setOcrNothing(false), 6000);
+      return;
+    }
+    setOcrNothing(false);
     ocr.run(ocrTargets);
   }, [ocr, ocrTargets]);
 
@@ -444,6 +453,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     let message = '';
     if (ocr.running) message = ocr.starting ? t('pdf.ocr.starting') : t('pdf.ocr.progress', { page: tn(ocr.progress.pageNumber) });
     else if (ocr.error) message = t('pdf.ocr.failed');
+    else if (ocrNothing) message = t('pdf.ocr.nothing');
     else if (ocr.readCount > 0) message = t('pdf.ocr.read', { count: tn(ocr.readCount) });
     return {
       available: ocr.supported,
@@ -454,7 +464,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
       message,
       tone: ocr.error ? 'warn' : '',
     };
-  }, [ocr.running, ocr.starting, ocr.error, ocr.readCount, ocr.progress, ocr.supported, ocrTargets.length, t, tn]);
+  }, [ocr.running, ocr.starting, ocr.error, ocr.readCount, ocr.progress, ocr.supported, ocrTargets.length, ocrNothing, t, tn]);
 
   const toggleThumbs = useCallback(() => {
     anchorRef.current = scroll.anchorNow();
@@ -550,9 +560,17 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     const down = (event) => {
       if (event.pointerType !== 'touch') return;
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY, t: event.timeStamp });
+      // A third point is a whole hand, not two fingers: the zoom that started is dropped untouched.
+      if (pinch && touches.size > 2) {
+        finish(false);
+        return;
+      }
       if (touches.size !== 2 || pinch) return;
       const [a, b] = [...touches.values()];
       if (Math.abs(a.t - b.t) > 350) return;
+      // Two points a palm's width apart or less are one hand on an infrared board, which reports a palm as
+      // a cluster of touches. The ink layer wipes with it; only fingers spread wider than a hand zoom.
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 150) return;
       const rect = scrollNode.getBoundingClientRect();
       pinch = {
         ids: [...touches.keys()],

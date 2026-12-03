@@ -31,7 +31,8 @@ export const DEFAULT_SETTINGS = {
   calcDigits: 10,
   // Palm erase screens a wide hand contact out of the writing tools. How wide "wide" is belongs to the board
   // and the teacher's grip, not to any document, so the sensitivity is a preference like the calculator's.
-  palmErase: false,
+  // Always on: a teacher wipes with the palm the way they would on any board, without finding a setting.
+  palmErase: true,
   palmSensitivity: 'balanced',
   // The back of a stylus is a second tip, and what it does belongs to the teacher's hand rather than to
   // any document. By default it writes in the pen's second colour, so flipping a black pen over lays down
@@ -82,11 +83,12 @@ export async function loadSettings() {
     }
 
     const safetyVersion = rows.find((row) => row?.key === PALM_ERASE_SAFETY_VERSION_KEY)?.value;
-    if (safetyVersion !== 1) {
-      stored.palmErase = false;
+    // Version 2 turns palm erase on for every board, including ones that had it switched off before.
+    if (safetyVersion !== 2) {
+      stored.palmErase = true;
       await Promise.all([
-        writeOne(STORES.settings, { key: 'palmErase', value: false }),
-        writeOne(STORES.settings, { key: PALM_ERASE_SAFETY_VERSION_KEY, value: 1 }),
+        writeOne(STORES.settings, { key: 'palmErase', value: true }),
+        writeOne(STORES.settings, { key: PALM_ERASE_SAFETY_VERSION_KEY, value: 2 }),
       ]);
     }
 

@@ -42,6 +42,12 @@ const MANUAL_BACK_TOOLS = ['pen', 'highlighter', 'line', 'rectangle', 'ellipse',
 // until the teacher opts in.
 const PALM_CONTACT_PX = 26;
 
+// Infrared boards cannot measure a contact: a palm arrives as several touch points at once, a hand's width
+// apart at most. Two touches that land this close together, this close in time, are one hand on the glass —
+// never a pinch and never two writers — and they wipe the board.
+const PALM_CLUSTER_PX = 150;
+const PALM_CLUSTER_MS = 450;
+
 function isPalmContact(event, threshold) {
   if (event.pointerType !== 'touch') return false;
   return (event.width || 0) >= threshold && (event.height || 0) >= threshold;
@@ -331,7 +337,7 @@ export default function useInkGestures({
       // the measured back end so a flat hand is never mistaken for it.
       const size = contactSize(event);
       const tipBySize = draw.penTipDetect === 'size' && draw.penTipSize > 0 && touch;
-      const palmLimit = tipBySize ? Math.max(palmThreshold, draw.penTipSize * 1.8) : palmThreshold;
+      const palmLimit = tipBySize ? Math.max(palmThreshold, draw.penTipSize * 2.4) : palmThreshold;
       const palmTouch = touch && palmErase && isPalmContact(event, palmLimit);
       const back = isPenBack(event) || (tipBySize && !palmTouch && size >= draw.penTipSize);
       if (!back && !palmTouch && draw.manualBack && MANUAL_BACK_TOOLS.includes(tool)) {
@@ -445,6 +451,39 @@ export default function useInkGestures({
     return true;
   };
 
+  // Where the pointer that owns the gesture is, so a second touch landing beside it can be read as a palm.
+  const primaryRef = useRef(null);
+
+  // A second touch close beside the first, right after it, is the rest of a hand: whatever the first point
+  // had started becomes a palm wipe, the half-drawn stroke under it is dropped, and both points erase.
+  const joinPalm = (event) => {
+    const primary = primaryRef.current;
+    const gesture = gestureRef.current;
+    if (!primary || !gesture || event.pointerType !== 'touch' || primary.type !== 'touch') return false;
+    if (gesture.kind === 'pan' || gesture.kind === 'present' || gesture.kind === 'curtain') return false;
+    const near = Math.hypot(event.clientX - primary.x, event.clientY - primary.y) <= PALM_CLUSTER_PX;
+    const together = event.timeStamp - primary.t <= PALM_CLUSTER_MS || gesture.palm;
+    if (!near || !together) return false;
+    const point = toUser(event);
+    if (!point) return false;
+    if (!(gesture.kind === 'erase' && gesture.palm)) {
+      dropDraft();
+      gestureRef.current = { kind: 'erase', before: items, palm: true };
+    }
+    const side = { kind: 'erase', palm: true, before: items };
+    eraseAt(point, eraserReach(event, true), side);
+    const primaryPoint = primary.point;
+    if (primaryPoint) eraseAt(primaryPoint, eraserReach(event, true), gestureRef.current);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Without capture the point still erases while it stays over the page.
+    }
+    sideRef.current.set(event.pointerId, side);
+    publishSides();
+    return true;
+  };
+
   const onPointerDown = (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     // The announcement is over the moment the mark begins: the dot would otherwise sit on top of the very
@@ -455,9 +494,11 @@ export default function useInkGestures({
     // pointer instead of being replaced by it.
     if (pinchState.active) return;
     if (gestureRef.current) {
+      if (joinPalm(event)) return;
       startSide(event);
       return;
     }
+    primaryRef.current = { x: event.clientX, y: event.clientY, t: event.timeStamp, type: event.pointerType, point: toUser(event) };
     // A new touch on the sheet commits whatever the open note holds; the editor itself decides whether
     // that means a new item, an edit, or nothing.
     if (editing) acceptEditor();
@@ -693,6 +734,10 @@ export default function useInkGestures({
     // Only the pointer that opened the gesture moves it; a second finger sliding across the sheet is
     // ignored rather than dragging the stroke away from the first.
     if (gesturePointerRef.current !== null && event.pointerId !== gesturePointerRef.current) return;
+    if (primaryRef.current) {
+      primaryRef.current.x = event.clientX;
+      primaryRef.current.y = event.clientY;
+    }
     if (gesture.kind === 'pan') {
       gesture.scroller.scrollBy(gesture.x - event.clientX, gesture.y - event.clientY);
       gesture.x = event.clientX;
@@ -873,11 +918,20 @@ export default function useInkGestures({
   // starts scrolling or a pinch begins, and half a stroke must not be written into the document because of
   // it. The partial points of an unfinished angle survive, since they live in their own ref — a cancelled
   // tap is one the teacher never finished, not one they took back.
+  //
+  // Except for handwriting: a classroom board's own palm rejection cancels a broad contact — the back of the
+  // pen, the side of the hand — partway through, and Android passes that on as a cancel. The teacher saw the
+  // line appear under the pen, so a stroke that already has a few points is kept, exactly as if the pen had
+  // lifted. Only a pinch, which really is a different gesture, still throws it away.
   const onPointerCancel = (event) => {
-    if (endSide(event.pointerId, false)) return;
+    if (endSide(event.pointerId, !pinchState.active)) return;
     const gesture = gestureRef.current;
     if (!gesture) return;
     if (gesturePointerRef.current !== null && event.pointerId !== gesturePointerRef.current) return;
+    if (gesture.kind === 'stroke' && !pinchState.active && gesture.points.length >= 3) {
+      onPointerUp(event);
+      return;
+    }
     closeGesture();
     if (PRESENTATION_TOOLS.includes(tool) && tool !== 'curtain') draw.clearPresentPoint();
   };

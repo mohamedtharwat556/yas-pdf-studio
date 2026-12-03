@@ -9,7 +9,7 @@
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: var(--space-3);
-  width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  width: min(19rem, calc(100vw - 2 * var(--space-4)));
   max-height: calc(100vh - 2 * var(--space-4));
   min-width: 0;
   min-height: 0;
@@ -265,7 +265,7 @@
   gap: 1px;
   font: inherit;
   font-weight: 700;
-  min-block-size: calc(var(--touch-size) * 0.8);
+  min-block-size: calc(var(--touch-size) * 0.66);
   padding: 2px var(--space-1);
   color: var(--key-ink);
   background: var(--key-bg);
