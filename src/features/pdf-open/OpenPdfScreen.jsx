@@ -7,7 +7,7 @@ import StatusPill from '../../components/ui/StatusPill';
 import { useApp } from '../../app/providers/SettingsProvider';
 import useLibraryStats from '../../hooks/useLibraryStats';
 import { findByFingerprint, updateDocumentMeta } from '../../services/db/documents';
-import { PDF_ACCEPT, classifyImportFailure, inspectPdfBlob, metaFromInspection, storePdfFile, validatePdfFile } from '../../services/files/pdfFiles';
+import { IMAGE_ACCEPT, PDF_ACCEPT, classifyImportFailure, imageToPdfFile, looksLikeImage, inspectPdfBlob, metaFromInspection, storePdfFile, validatePdfFile } from '../../services/files/pdfFiles';
 import { LESSON_ACCEPT, classifyLessonFailure, importLessonPackage } from '../../services/files/lessonFiles';
 import { STATUS } from '../../services/diagnostics/status';
 import { formatBytes, formatDateTime } from '../../utils/format';
@@ -38,12 +38,13 @@ function OpenPdfScreen() {
   const [lessonDragOver, setLessonDragOver] = useState(false);
 
   const handleFile = useCallback(
-    async (file) => {
-      if (!file) return;
+    async (picked) => {
+      if (!picked) return;
       setBusy(true);
       setError(null);
       setAdded(null);
       try {
+        const file = looksLikeImage(picked) ? await imageToPdfFile(picked) : picked;
         // Header validation runs before the parser so a non-PDF byte stream reports "not a PDF"
         // instead of the parser's generic "damaged file" message.
         await validatePdfFile(file);
@@ -144,7 +145,7 @@ function OpenPdfScreen() {
             id="pdf-file-input"
             className="open__file-input"
             type="file"
-            accept={PDF_ACCEPT}
+            accept={`${PDF_ACCEPT},${IMAGE_ACCEPT}`}
             disabled={busy}
             onChange={(event) => handleFile(event.target.files?.[0])}
           />

@@ -37,3 +37,6 @@ YAS-LICENSE-PRIVATE-KEY.json
 # Android release signing: the keystore and its passwords.
 *.keystore
 keystore.properties
+
+# The record of activation codes issued to customers: personal data, kept on the seller's laptop only.
+activation-log.csv

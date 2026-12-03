@@ -31,7 +31,7 @@ function dosStamp(when) {
 }
 
 // Entry names are written with the UTF-8 flag set, so a document named in Arabic survives the round trip.
-async function buildStoredZip(entries, when = new Date()) {
+export async function buildStoredZip(entries, when = new Date()) {
   const encoder = new TextEncoder();
   const stamp = dosStamp(when);
   const body = [];

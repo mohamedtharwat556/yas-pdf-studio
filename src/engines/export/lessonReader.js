@@ -184,3 +184,18 @@ export async function readLessonPackage(input) {
 }
 
 export default readLessonPackage;
+
+// Every entry of a ZIP as { name, bytes }: the backup archive is a ZIP of lesson packages, and this is how
+// it is opened again without a second ZIP reader.
+export async function readZipEntries(input) {
+  const bytes = await toBytes(input);
+  if (!bytes || bytes.byteLength < EOCD_SIZE) throw readError(LESSON_READ_ERROR.NOT_ZIP, 'That file is not a ZIP archive.');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const endAt = findDirectoryEnd(view);
+  if (endAt === -1) throw readError(LESSON_READ_ERROR.NOT_ZIP, 'That file is not a ZIP archive.');
+  const entries = readDirectory(bytes, view, endAt);
+  if (!entries) throw readError(LESSON_READ_ERROR.CORRUPT, 'The archive directory could not be read.');
+  const out = [];
+  for (const entry of entries) out.push({ name: entry.name, bytes: await readEntry(bytes, view, entry) });
+  return out;
+}

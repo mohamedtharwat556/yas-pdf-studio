@@ -18,6 +18,9 @@ import { ENGINES } from '../../engines';
 import { DEFAULT_SETTINGS, ERASER_SIZE_KEYS, FINGER_MODES, PALM_ERASE_LEVEL_KEYS, PEN_BACK_ACTIONS, PEN_TIP_DETECTS } from '../../services/db/settings';
 import PenCalibration from './PenCalibration';
 import TouchTester from './TouchTester';
+import BackupSection from './BackupSection';
+import { resetGuide } from '../home/FirstRunGuide';
+import { useNavigate } from 'react-router-dom';
 import { ActivationPanel, useLicense } from '../license/LicenseGate';
 import { formatBytes, formatNumber } from '../../utils/format';
 import { LANGUAGES } from '../../utils/i18n/dictionary';
@@ -61,6 +64,7 @@ function SettingsScreen() {
   const [profile, setProfile] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const navigate = useNavigate();
 
   // Back to how the studio came: every preference except the language the teacher reads it in, so the
   // screen does not switch language under their finger. Documents, ink and the licence are not settings
@@ -255,6 +259,8 @@ function SettingsScreen() {
         </SettingBlock>
       </section>
 
+      <BackupSection t={t} onRestored={() => library.refresh?.()} />
+
       <section className="card">
         <div className="card__title">
           <span className="card__icon">
@@ -276,6 +282,16 @@ function SettingsScreen() {
           <div className="row">
             <Button variant="outline" icon="undo" onClick={() => setConfirmReset(true)}>
               {t('settings.reset')}
+            </Button>
+            <Button
+              variant="ghost"
+              icon="help"
+              onClick={() => {
+                resetGuide();
+                navigate('/');
+              }}
+            >
+              {t('settings.showGuide')}
             </Button>
           </div>
         )}

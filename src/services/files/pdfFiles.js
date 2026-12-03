@@ -91,3 +91,52 @@ export function supportsFilePicker() {
   input.type = 'file';
   return input.type === 'file';
 }
+
+// A blank board for a lesson with no sheet: a few wide white pages stored like any opened PDF, so the
+// ink, the page strip, export and the recent list all work on it unchanged. Each tap makes a new one,
+// named with the day and time so yesterday's board is easy to find again.
+export async function createBlankBoard(label = 'Board', pages = 3) {
+  const { PDFDocument } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  doc.setProducer('YAS PDF Studio');
+  doc.setCreator('YAS PDF Studio');
+  for (let i = 0; i < pages; i += 1) doc.addPage([1600, 900]);
+  const bytes = await doc.save();
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const name = `${label} ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}.pdf`;
+  const file =
+    typeof File === 'function'
+      ? new File([bytes], name, { type: 'application/pdf', lastModified: now.getTime() })
+      : Object.assign(new Blob([bytes], { type: 'application/pdf' }), { name });
+  return storePdfFile(file);
+}
+
+// A photo of a worksheet, a scanned page or a picture from WhatsApp opens like a PDF: it becomes a one-page
+// document the size of the picture, so the pen, the board and export all work on it the same way.
+export const IMAGE_ACCEPT = 'image/png,image/jpeg,.png,.jpg,.jpeg';
+
+export function looksLikeImage(file) {
+  const type = String(file?.type || '').toLowerCase();
+  return type === 'image/png' || type === 'image/jpeg' || /\.(png|jpe?g)$/i.test(file?.name || '');
+}
+
+export async function imageToPdfFile(file) {
+  const { PDFDocument } = await import('pdf-lib');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+  const doc = await PDFDocument.create();
+  doc.setProducer('YAS PDF Studio');
+  doc.setCreator('YAS PDF Studio');
+  const image = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+  // Very large photos are scaled so the longer side is 2000 points: sharp on a board, light to store.
+  const scale = Math.min(1, 2000 / Math.max(image.width, image.height));
+  const width = image.width * scale;
+  const height = image.height * scale;
+  doc.addPage([width, height]).drawImage(image, { x: 0, y: 0, width, height });
+  const out = await doc.save();
+  const name = `${String(file.name || 'image').replace(/\.(png|jpe?g)$/i, '')}.pdf`;
+  return typeof File === 'function'
+    ? new File([out], name, { type: 'application/pdf', lastModified: Date.now() })
+    : Object.assign(new Blob([out], { type: 'application/pdf' }), { name });
+}

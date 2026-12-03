@@ -22,6 +22,14 @@ while ($true) {
     exit 1
   }
   Set-Clipboard -Value $code
-  $again = [System.Windows.Forms.MessageBox]::Show("الكود اتنسخ ✓`nروح الواتس واعمل لصق وابعته للعميل.`n`n$code`n`nعايز تطلّع كود لعميل تاني؟", $title, 'YesNo', 'Information')
+  # Every code issued goes into a sheet Excel opens (UTF-8 with a BOM so Arabic names read right): who, which
+  # device, which code and when. It stays on this laptop, beside the keys, and out of git.
+  $customer = [Microsoft.VisualBasic.Interaction]::InputBox("اسم العميل أو المدرسة (اختياري، للسجل بس)", $title, '')
+  $log = Join-Path $root 'activation-log.csv'
+  if (-not (Test-Path $log)) { [IO.File]::WriteAllText($log, "التاريخ,العميل,رقم الجهاز,الكود`r`n", (New-Object Text.UTF8Encoding $true)) }
+  $clean = ($customer -replace '[,"\r\n]', ' ').Trim()
+  $line = "{0},{1},{2},{3}`r`n" -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), $clean, $match.Value, $code
+  [IO.File]::AppendAllText($log, $line, (New-Object Text.UTF8Encoding $false))
+  $again = [System.Windows.Forms.MessageBox]::Show("الكود اتنسخ ✓ واتسجل في activation-log.csv`nروح الواتس واعمل لصق وابعته للعميل.`n`n$code`n`nعايز تطلّع كود لعميل تاني؟", $title, 'YesNo', 'Information')
   if ($again -ne 'Yes') { exit }
 }
