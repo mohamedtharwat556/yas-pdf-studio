@@ -22,4 +22,50 @@ export async function verifyActivationWith(publicJwk, deviceId, code) {
   }
 }
 
+// The short code: 16 letters and digits a teacher can type on a board or hear over the phone, such as
+// YAS-K7MQ-2XPA-9RTD-HV4C. It is an HMAC of the device id under a secret both the app and the seller's
+// script carry. Far shorter than the signed code above, at the cost that someone who digs the secret out of
+// the app could make codes; the seller chose that trade for teachers. Signed codes still open the studio.
+const SHORT_PARTS = ['3a28b41f18ffe012', '2aa1499756f3aabe', 'bcf0a7e4e3f715e9'];
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function hexBytes(hex) {
+  return Uint8Array.from(hex.match(/../g), (pair) => parseInt(pair, 16));
+}
+
+// Read the code however it was typed: lower case, without dashes, with a 0 for an O or a 1 for an I.
+export function normaliseShortCode(code) {
+  let text = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (text.startsWith('YAS')) text = text.slice(3);
+  text = text.replace(/0/g, 'O').replace(/1/g, 'I').replace(/8/g, 'B');
+  return /^[A-Z2-7]{16}$/.test(text) ? text : null;
+}
+
+export async function makeShortCode(deviceId) {
+  const key = await crypto.subtle.importKey('raw', hexBytes(SHORT_PARTS.join('')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`YAS2|${deviceId}`)));
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const byte of mac) {
+    value = ((value << 8) | byte) & 0xffff;
+    bits += 8;
+    while (bits >= 5 && out.length < 16) {
+      out += BASE32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    if (out.length === 16) break;
+  }
+  return `YAS-${out.match(/.{4}/g).join('-')}`;
+}
+
+export async function verifyShortCode(deviceId, code) {
+  const typed = normaliseShortCode(code);
+  if (!typed) return false;
+  const expected = normaliseShortCode(await makeShortCode(deviceId));
+  let diff = 0;
+  for (let i = 0; i < 16; i += 1) diff |= typed.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
 export default verifyActivationWith;

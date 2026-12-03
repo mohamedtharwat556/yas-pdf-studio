@@ -53,14 +53,21 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  if (!fs.existsSync(KEY_FILE)) {
-    console.error(`No private key at ${KEY_FILE}. Run "npm run license -- init" first.`);
-    process.exitCode = 1;
+  if (process.argv.includes('--long')) {
+    if (!fs.existsSync(KEY_FILE)) {
+      console.error(`No private key at ${KEY_FILE}. Run "npm run license -- init" first.`);
+      process.exitCode = 1;
+      return;
+    }
+    const { privateJwk } = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8'));
+    console.log(`Device:          ${deviceId}`);
+    console.log(`Activation code: ${await signDevice(privateJwk, deviceId)}`);
     return;
   }
-  const { privateJwk } = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8'));
+  // The short code by default: it is what a teacher can type on a board. --long makes the signed one.
+  const { makeShortCode } = await import('../src/services/license/verify.js');
   console.log(`Device:          ${deviceId}`);
-  console.log(`Activation code: ${await signDevice(privateJwk, deviceId)}`);
+  console.log(`Activation code: ${await makeShortCode(deviceId)}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

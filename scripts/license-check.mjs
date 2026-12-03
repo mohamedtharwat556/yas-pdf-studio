@@ -6,7 +6,7 @@ import { webcrypto } from 'node:crypto';
 import { normaliseDeviceId, signDevice } from './license-keygen.mjs';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
-const { verifyActivationWith } = await import('../src/services/license/verify.js');
+const { verifyActivationWith, makeShortCode, verifyShortCode } = await import('../src/services/license/verify.js');
 
 const results = [];
 async function check(name, fn) {
@@ -51,6 +51,18 @@ await check('device ids are read however the customer types them', () => {
   assert.equal(normaliseDeviceId('abcd efgh jklm npqr'), device);
   assert.equal(normaliseDeviceId('ABCDEFGHJKLMNPQR'), device);
   assert.equal(normaliseDeviceId('too-short'), null);
+});
+
+await check('a short code opens its device, however it is typed, and no other', async () => {
+  const code = await makeShortCode(device);
+  assert.match(code, /^YAS-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$/);
+  assert.equal(await makeShortCode(device), code);
+  assert.equal(await verifyShortCode(device, code), true);
+  assert.equal(await verifyShortCode(device, code.toLowerCase().replace(/-/g, ' ')), true);
+  assert.equal(await verifyShortCode(device, code.slice(4).replace(/O/g, '0').replace(/I/g, '1')), true);
+  assert.equal(await verifyShortCode('ABCD-EFGH-JKLM-NPQS', code), false);
+  assert.equal(await verifyShortCode(device, code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A')), false);
+  assert.equal(await verifyShortCode(device, 'YAS-1234'), false);
 });
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.message}`}`);

@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { STORES, readOne, writeOne } from '../db/database.js';
-import { verifyActivationWith } from './verify.js';
+import { verifyActivationWith, verifyShortCode } from './verify.js';
 
 // Selling the studio: three days to try it on the real board, then one activation code per device.
 //
@@ -97,6 +97,7 @@ export async function isMasterCode(code) {
 
 export async function verifyActivation(deviceId, code) {
   if (await isMasterCode(code)) return true;
+  if (await verifyShortCode(deviceId, code)) return true;
   return verifyActivationWith(PUBLIC_KEY, deviceId, code);
 }
 
