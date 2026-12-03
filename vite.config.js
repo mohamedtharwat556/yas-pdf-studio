@@ -1,6 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'node:fs';
+
+function readShortSecret() {
+  try {
+    return fs.readFileSync(new URL('./license-short-secret.txt', import.meta.url), 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
 
 // The PDF.js worker is emitted as an .mjs asset and the base-14 font programs are copied into
 // public/pdfjs: both must be precached, otherwise a board with no network gets a shell but blank pages.
@@ -53,6 +62,8 @@ export default defineConfig({
   ],
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '0.1.0'),
+    // The short activation-code secret comes from a file kept out of git (the repository is public).
+    __YAS_SHORT_SECRET__: JSON.stringify(readShortSecret()),
   },
   build: {
     // PDF.js 4.x ships class static blocks, BigInt and optional chaining; es2020 lets esbuild lower

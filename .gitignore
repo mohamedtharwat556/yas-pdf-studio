@@ -40,3 +40,5 @@ keystore.properties
 
 # The record of activation codes issued to customers: personal data, kept on the seller's laptop only.
 activation-log.csv
+# The secret behind the short activation codes. Never commit it; back it up with the other keys.
+license-short-secret.txt

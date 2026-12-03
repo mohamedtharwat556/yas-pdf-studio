@@ -53,16 +53,18 @@ await check('device ids are read however the customer types them', () => {
   assert.equal(normaliseDeviceId('too-short'), null);
 });
 
+const SECRET = webcrypto.getRandomValues(new Uint8Array(24)).reduce((h, b) => h + b.toString(16).padStart(2, '0'), '');
 await check('a short code opens its device, however it is typed, and no other', async () => {
-  const code = await makeShortCode(device);
+  const code = await makeShortCode(device, SECRET);
   assert.match(code, /^YAS-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$/);
-  assert.equal(await makeShortCode(device), code);
-  assert.equal(await verifyShortCode(device, code), true);
-  assert.equal(await verifyShortCode(device, code.toLowerCase().replace(/-/g, ' ')), true);
-  assert.equal(await verifyShortCode(device, code.slice(4).replace(/O/g, '0').replace(/I/g, '1')), true);
-  assert.equal(await verifyShortCode('ABCD-EFGH-JKLM-NPQS', code), false);
-  assert.equal(await verifyShortCode(device, code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A')), false);
-  assert.equal(await verifyShortCode(device, 'YAS-1234'), false);
+  assert.equal(await makeShortCode(device, SECRET), code);
+  assert.equal(await verifyShortCode(device, code, SECRET), true);
+  assert.equal(await verifyShortCode(device, code.toLowerCase().replace(/-/g, ' '), SECRET), true);
+  assert.equal(await verifyShortCode(device, code.slice(4).replace(/O/g, '0').replace(/I/g, '1'), SECRET), true);
+  assert.equal(await verifyShortCode('ABCD-EFGH-JKLM-NPQS', code, SECRET), false);
+  assert.equal(await verifyShortCode(device, code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A'), SECRET), false);
+  assert.equal(await verifyShortCode(device, 'YAS-1234', SECRET), false);
+  assert.equal(await verifyShortCode(device, code), false, 'a build without the secret accepts no short code');
 });
 
 const { trialStep, TRIAL_DAYS } = await import('../src/services/license/license.js');

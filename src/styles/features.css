@@ -486,3 +486,6 @@
 .guide__dots span { width: 10px; height: 10px; border-radius: 50%; background: #cbd5e1; }
 .guide__dots span.is-on { background: var(--primary, #1d4f91); }
 .guide__actions { display: flex; gap: 12px; width: 100%; justify-content: space-between; }
+
+.lic__bar--update { background: #e6f4ea; color: #14532d; border-bottom-color: #86efac; }
+.lic__bar-close { margin-inline-start: 8px; border: 0; background: transparent; font-size: 1.2rem; cursor: pointer; color: inherit; }

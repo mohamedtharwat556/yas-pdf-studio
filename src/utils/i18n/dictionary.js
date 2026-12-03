@@ -5,6 +5,8 @@ export const LANGUAGES = {
 
 export const dictionary = {
   en: {
+    'update.available': 'A new version ({v}) is out.',
+    'update.download': 'Download it',
     'backup.title': 'Back up your lessons',
     'backup.hint': 'Saves every lesson and everything written on it in one file. Keep it on a flash drive, then open it here or on another board to bring everything back.',
     'backup.save': 'Save a backup',
@@ -700,6 +702,8 @@ export const dictionary = {
     'calc.error.variable': 'This sum needs a value for x. Use the graph tool for it.',
   },
   ar: {
+    'update.available': 'فيه نسخة جديدة ({v}) نزلت.',
+    'update.download': 'نزّلها',
     'backup.title': 'نسخة احتياطية للدروس',
     'backup.hint': 'بتحفظ كل الدروس وكل اللي مكتوب عليها في ملف واحد. حطه على فلاشة، وافتحه هنا أو على أي سبورة تانية علشان يرجع كل حاجة.',
     'backup.save': 'احفظ نسخة احتياطية',

@@ -26,7 +26,9 @@ export async function verifyActivationWith(publicJwk, deviceId, code) {
 // YAS-K7MQ-2XPA-9RTD-HV4C. It is an HMAC of the device id under a secret both the app and the seller's
 // script carry. Far shorter than the signed code above, at the cost that someone who digs the secret out of
 // the app could make codes; the seller chose that trade for teachers. Signed codes still open the studio.
-const SHORT_PARTS = ['3a28b41f18ffe012', '2aa1499756f3aabe', 'bcf0a7e4e3f715e9'];
+// The secret is not in the source: the build reads it from license-short-secret.txt (kept out of git, see
+// vite.config.js) and the seller's script reads the same file. A build without it accepts no short code.
+const BUILT_SECRET = typeof __YAS_SHORT_SECRET__ === 'string' ? __YAS_SHORT_SECRET__ : '';
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 function hexBytes(hex) {
@@ -41,8 +43,9 @@ export function normaliseShortCode(code) {
   return /^[A-Z2-7]{16}$/.test(text) ? text : null;
 }
 
-export async function makeShortCode(deviceId) {
-  const key = await crypto.subtle.importKey('raw', hexBytes(SHORT_PARTS.join('')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+export async function makeShortCode(deviceId, secret = BUILT_SECRET) {
+  if (!/^[0-9a-f]{32,}$/i.test(secret || '')) throw new Error('No short-code secret.');
+  const key = await crypto.subtle.importKey('raw', hexBytes(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`YAS2|${deviceId}`)));
   let bits = 0;
   let value = 0;
@@ -59,10 +62,10 @@ export async function makeShortCode(deviceId) {
   return `YAS-${out.match(/.{4}/g).join('-')}`;
 }
 
-export async function verifyShortCode(deviceId, code) {
+export async function verifyShortCode(deviceId, code, secret = BUILT_SECRET) {
   const typed = normaliseShortCode(code);
-  if (!typed) return false;
-  const expected = normaliseShortCode(await makeShortCode(deviceId));
+  if (!typed || !secret) return false;
+  const expected = normaliseShortCode(await makeShortCode(deviceId, secret));
   let diff = 0;
   for (let i = 0; i < 16; i += 1) diff |= typed.charCodeAt(i) ^ expected.charCodeAt(i);
   return diff === 0;

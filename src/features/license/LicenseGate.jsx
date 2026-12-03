@@ -5,6 +5,7 @@ import Icon from '../../components/ui/Icon';
 import Notice from '../../components/ui/Notice';
 import { useApp } from '../../app/providers/SettingsProvider';
 import { activate, readLicense } from '../../services/license/license';
+import { checkForUpdate } from '../../services/update/updateCheck';
 
 // The seller's WhatsApp (01101267185, Egypt): the lock screen opens a chat with the device id already typed.
 const SELLER_WHATSAPP = '201101267185';
@@ -93,6 +94,22 @@ export function ActivationPanel({ license, onActivated }) {
 export default function LicenseGate({ children }) {
   const { t } = useApp();
   const [license, setLicense] = useState(null);
+  const [update, setUpdate] = useState(null);
+
+  // A newer release on GitHub shows as a thin bar with a download link; checked once a day when online.
+  useEffect(() => {
+    let alive = true;
+    const run = () =>
+      checkForUpdate(typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0').then((found) => {
+        if (alive) setUpdate(found);
+      });
+    run();
+    window.addEventListener('online', run);
+    return () => {
+      alive = false;
+      window.removeEventListener('online', run);
+    };
+  }, []);
 
   const refresh = useCallback(() => {
     readLicense()
@@ -143,6 +160,18 @@ export default function LicenseGate({ children }) {
           <a href="/settings#license" className="lic__bar-link">
             {t('license.activate')}
           </a>
+        </div>
+      ) : null}
+      {update && !locked ? (
+        <div className="lic__bar lic__bar--update" role="status" data-testid="update-bar">
+          <Icon name="download" size={16} />
+          <span>{t('update.available', { v: update.version })}</span>
+          <a href={update.url} target="_blank" rel="noreferrer" className="lic__bar-link">
+            {t('update.download')}
+          </a>
+          <button type="button" className="lic__bar-close" aria-label={t('common.close')} onClick={() => setUpdate(null)}>
+            ×
+          </button>
         </div>
       ) : null}
       {locked ? (

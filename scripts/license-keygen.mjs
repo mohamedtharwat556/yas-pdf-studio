@@ -65,9 +65,15 @@ async function main() {
     return;
   }
   // The short code by default: it is what a teacher can type on a board. --long makes the signed one.
+  const secretFile = path.join(path.dirname(KEY_FILE), 'license-short-secret.txt');
+  if (!fs.existsSync(secretFile)) {
+    console.error(`No short-code secret at ${secretFile}. It must be the same file the app was built with.`);
+    process.exitCode = 1;
+    return;
+  }
   const { makeShortCode } = await import('../src/services/license/verify.js');
   console.log(`Device:          ${deviceId}`);
-  console.log(`Activation code: ${await makeShortCode(deviceId)}`);
+  console.log(`Activation code: ${await makeShortCode(deviceId, fs.readFileSync(secretFile, 'utf8').trim())}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
