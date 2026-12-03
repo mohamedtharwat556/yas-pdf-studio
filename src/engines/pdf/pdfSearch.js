@@ -10,18 +10,73 @@ export const SEARCH_STATUS = {
 const MAX_MATCHES_PER_QUERY = 500;
 const CACHE_PAGE_LIMIT = 240;
 
-function normalizeForSearch(value) {
-  return String(value)
+// Arabic reaches us in shapes a typed query never carries: justified lines wear kashida (U+0640), vowelled
+// lines wear harakat, some producers emit contextual presentation forms instead of base letters, and text
+// copied out of a page keeps bidi marks. Folding all of that onto one form is what lets a typed query find a
+// printed word. The folds run one code point at a time, so every folded character can be traced back to the
+// index it came from, which is what keeps the highlight on the word it belongs to.
+const INVISIBLE = /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+// Harakat, Quranic marks and the superscript alef. The range stops at U+065F on purpose: U+0660..U+0669 are
+// the Arabic-Indic digits ٠-٩, and a search for a digit must not silently lose the digit.
+const DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+const TATWEEL = /\u0640/g;
+const ALEF_FORMS = /[\u0622\u0623\u0625\u0627\u0671]/g;
+const HAMZA_ON_WAW = /\u0624/g;
+const HAMZA_ON_YEH = /\u0626/g;
+const YEH_FORMS = /[\u0649\u064A]/g;
+const TEH_MARBUTA = /\u0629/g;
+const ARABIC_INDIC = /[\u0660-\u0669]/g;
+const EXTENDED_ARABIC_INDIC = /[\u06F0-\u06F9]/g;
+const SEPARATORS = /[_\-/\u2010-\u2015]/g;
+const WHITESPACE = /\s/;
+
+function foldCharacter(character) {
+  return character
+    .normalize('NFKC')
     .toLowerCase()
-    // U+0640 tatweel is the kashida used to justify Arabic lines; it is not part of a word.
-    .replace(/\u0640/g, '')
-    .replace(/[ً-ٰ۟]/g, '')
-    .replace(/[إأآٱ]/g, 'ا')
-    .replace(/[ىي]/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/[_\-/]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(INVISIBLE, '')
+    .replace(TATWEEL, '')
+    .replace(DIACRITICS, '')
+    .replace(ALEF_FORMS, 'ا')
+    .replace(HAMZA_ON_WAW, 'و')
+    .replace(HAMZA_ON_YEH, 'ي')
+    .replace(YEH_FORMS, 'ي')
+    .replace(TEH_MARBUTA, 'ه')
+    .replace(ARABIC_INDIC, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(EXTENDED_ARABIC_INDIC, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(SEPARATORS, ' ');
+}
+
+// Folds a string and remembers, for every folded character, the index it came from. Runs of whitespace
+// collapse to one space and the ends are trimmed, exactly as the in-place normalisation used to do.
+function foldWithMap(value) {
+  const source = String(value);
+  const text = [];
+  const map = [];
+  let pendingSpace = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const code = source.codePointAt(index);
+    const character = code > 0xffff ? source.slice(index, index + 2) : source[index];
+    if (code > 0xffff) index += 1;
+    for (const folded of foldCharacter(character)) {
+      if (folded === ' ' || WHITESPACE.test(folded)) {
+        if (text.length) pendingSpace = true;
+        continue;
+      }
+      if (pendingSpace) {
+        text.push(' ');
+        map.push(index);
+        pendingSpace = false;
+      }
+      text.push(folded);
+      map.push(index);
+    }
+  }
+  return { text: text.join(''), map };
+}
+
+function normalizeForSearch(value) {
+  return foldWithMap(value).text;
 }
 
 // A page's text is stored as lines so a word split across two show-text items still matches.
@@ -83,16 +138,15 @@ export function matchesInPageText(record, normalizedQuery) {
   const found = [];
   if (!record?.hasText || !normalizedQuery) return found;
   for (const line of record.lines) {
-    const haystack = normalizeForSearch(line.text);
+    const { text: haystack, map } = foldWithMap(line.text);
     let from = 0;
     for (;;) {
       const at = haystack.indexOf(normalizedQuery, from);
       if (at === -1) break;
-      // Normalisation can drop diacritics, so map the hit back through the original line bounds.
-      const startFraction = at / Math.max(1, haystack.length);
-      const endFraction = (at + normalizedQuery.length) / Math.max(1, haystack.length);
-      const startChar = Math.floor(startFraction * line.text.length);
-      const endChar = Math.max(startChar + 1, Math.floor(endFraction * line.text.length));
+      // Folding drops tatweel and harakat, so the hit is mapped back through the fold map instead of being
+      // scaled proportionally: an estimate slides the highlight off a vowel-heavy word.
+      const startChar = map[at] ?? 0;
+      const endChar = Math.min(line.text.length, (map[at + normalizedQuery.length - 1] ?? startChar) + 1);
       const parts = (line.parts || []).filter((part) => part.end > startChar && part.start < endChar);
       if (parts.length) {
         found.push({

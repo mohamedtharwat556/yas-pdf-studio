@@ -94,31 +94,11 @@ function PDFToolbar({
         </p>
       ) : null}
 
-      {chromeVisible && status ? (
+      {/* Load and paint timings belong in Diagnostics, not in front of a class. Only a warning the teacher
+          can act on stays here. */}
+      {chromeVisible && status?.capped ? (
         <p className="pdf__status">
-          <span>PDF.js {status.version || '—'}</span>
-          <span className="dot-sep" />
-          <span>
-            {t('pdf.status.pages')}: {numPages ? tn(numPages) : '—'}
-          </span>
-          <span className="dot-sep" />
-          <span>
-            {t('pdf.status.open')}: {status.loadMs ? `${tn(status.loadMs)} ms` : '—'}
-          </span>
-          <span className="dot-sep" />
-          <span>
-            {t('pdf.status.measure')}: {status.measureLabel}
-          </span>
-          <span className="dot-sep" />
-          <span>
-            {t('pdf.status.paint')}: {status.paintMs ? `${tn(status.paintMs)} ms` : '—'}
-          </span>
-          {status.capped ? (
-            <>
-              <span className="dot-sep" />
-              <span className="pdf__status-warn">{t('pdf.status.capped')}</span>
-            </>
-          ) : null}
+          <span className="pdf__status-warn">{t('pdf.status.capped')}</span>
         </p>
       ) : null}
     </div>

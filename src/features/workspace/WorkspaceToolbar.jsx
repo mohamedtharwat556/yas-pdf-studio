@@ -5,18 +5,32 @@ import { useApp } from '../../app/providers/SettingsProvider';
 import { STATUS } from '../../services/diagnostics/status';
 import { formatBytes } from '../../utils/format';
 
+function recordClock(startedAt) {
+  const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 function WorkspaceToolbar({
   document,
   info,
   fullscreen,
   exportState,
+  canPrint,
   calcOpen,
+  classOpen,
+  recording,
+  canRecord,
+  focusMode,
   canUndo,
   canRedo,
   onUndo,
   onRedo,
   onToggleCalc,
+  onToggleClass,
+  onToggleRecording,
+  onToggleFocus,
   onExport,
+  onPrint,
   onOpenFile,
   onExit,
 }) {
@@ -46,7 +60,6 @@ function WorkspaceToolbar({
 
       <div className="ws__group">
         {info?.encrypted ? <StatusPill status={STATUS.NEEDS_TESTING} label={t('pdf.info.encrypted')} /> : null}
-        {info?.metadataPresent ? <StatusPill status={STATUS.SUPPORTED} label={t('pdf.info.metadata')} /> : null}
         {document && !info ? <StatusPill status={STATUS.UNKNOWN} label={t('pdf.info.pending')} /> : null}
       </div>
 
@@ -72,7 +85,19 @@ function WorkspaceToolbar({
           disabled={!document || exportState?.busy}
           title={t('ws.export.tip')}
         >
-          {exportState?.busy ? t('ws.export.busy') : t('ws.export')}
+          {exportState?.busy && exportState?.action !== 'print' ? t('ws.export.busy') : t('ws.export')}
+        </Button>
+        {/* Printing sits beside Export because both hand the teacher the same file: one on paper the second
+            it is pressed, one in the downloads folder. It is offered only where a PDF can actually be
+            printed, which a tablet's WebView cannot do. */}
+        <Button
+          variant="outline"
+          icon="printer"
+          onClick={onPrint}
+          disabled={!document || !canPrint || exportState?.busy}
+          title={canPrint ? t('ws.print.tip') : t('ws.print.unavailable')}
+        >
+          {exportState?.busy && exportState?.action === 'print' ? t('ws.print.busy') : t('ws.print')}
         </Button>
         <Button variant="ghost" icon="clock" to="/recent" aria-label={t('nav.recent')} />
         <Button
@@ -85,9 +110,42 @@ function WorkspaceToolbar({
         >
           {t('calc.title')}
         </Button>
+        <Button
+          variant={classOpen ? 'primary' : 'outline'}
+          icon="timer"
+          onClick={onToggleClass}
+          aria-pressed={classOpen}
+          title={t('class.tip')}
+        >
+          {t('class.title')}
+        </Button>
+        <Button
+          variant={recording ? 'danger' : 'outline'}
+          icon={recording ? 'stop' : 'record'}
+          onClick={onToggleRecording}
+          disabled={!document || !canRecord}
+          aria-pressed={Boolean(recording)}
+          title={canRecord ? t('record.tip') : t('record.unsupported')}
+          className={recording ? 'ws__rec-live' : undefined}
+        >
+          {recording ? `${t('record.stop')} ${recordClock(recording.startedAt)}` : t('record.start')}
+        </Button>
       </div>
 
       <div className="ws__group" style={{ marginInlineStart: 'auto' }}>
+        {/* Focus mode is the one button a lesson starts with: it takes the rail, the bars and the switches
+            off the screen and hands the page everything, leaving a single handle at the side to call the
+            tools back. It sits here rather than beside fullscreen because it is about the workspace, not
+            about the browser window. */}
+        <Button
+          variant={focusMode ? 'primary' : 'outline'}
+          icon="focus"
+          onClick={onToggleFocus}
+          aria-pressed={focusMode}
+          title={t('ws.focus.tip')}
+        >
+          {focusMode ? t('ws.focus.exit') : t('ws.focus.enter')}
+        </Button>
         {fullscreen.supported ? (
           <Button
             variant={fullscreen.active ? 'primary' : 'outline'}

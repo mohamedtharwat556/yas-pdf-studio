@@ -275,6 +275,63 @@ export function hitTest(item, point, tolerance = 8) {
   return distanceToSegment(point, points[0], points[points.length - 1]) <= stroke;
 }
 
+// The eraser on a real board takes out what is under it and nothing else: a wipe through the middle of a
+// word leaves the two halves standing. Freehand ink is cut where the circle crosses it — the samples are
+// first laid at a spacing finer than the circle, so even a long straight run between two samples is cut
+// rather than missed — and every piece that is still long enough to see becomes an item of its own.
+// Shapes, text and graphs are one object each and go as a whole, which is what a teacher expects of them.
+//
+// Answers `null` when the item is untouched, `[]` when it is gone, and the surviving pieces otherwise.
+export const PARTIAL_ERASE_TOOLS = ['pen', 'highlighter'];
+
+export function eraseFromItem(item, point, radius, makeId) {
+  if (!item || !point) return null;
+  const reach = Math.max(0.5, Number(radius) || 0);
+  if (!PARTIAL_ERASE_TOOLS.includes(item.tool)) return hitTest(item, point, reach) ? [] : null;
+  const points = item.points || [];
+  const cut = reach + (Number(item.width) || 2) / 2;
+  if (points.length === 0) return null;
+  if (points.length === 1) return distance(point, points[0]) <= cut ? [] : null;
+
+  const box = boundsOf(points);
+  if (point.x < box.x - cut || point.x > box.x + box.width + cut || point.y < box.y - cut || point.y > box.y + box.height + cut) return null;
+
+  const step = Math.max(0.5, reach / 3);
+  const dense = [points[0]];
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const length = distance(a, b);
+    const parts = Math.min(400, Math.ceil(length / step));
+    for (let k = 1; k < parts; k += 1) {
+      const t = k / parts;
+      dense.push({ x: round(a.x + (b.x - a.x) * t), y: round(a.y + (b.y - a.y) * t) });
+    }
+    dense.push(b);
+  }
+
+  let touched = false;
+  const runs = [];
+  let run = [];
+  for (const sample of dense) {
+    if (distance(sample, point) <= cut) {
+      touched = true;
+      if (run.length) runs.push(run);
+      run = [];
+    } else {
+      run.push(sample);
+    }
+  }
+  if (run.length) runs.push(run);
+  if (!touched) return null;
+
+  const minimum = Math.max(1, (Number(item.width) || 2) * 0.75);
+  const id = typeof makeId === 'function' ? makeId : () => `${item.id}-${Math.random().toString(36).slice(2, 8)}`;
+  return runs
+    .filter((piece) => piece.length >= 2 && distance(piece[0], piece[piece.length - 1]) + piece.length * 0.01 >= minimum)
+    .map((piece) => ({ ...item, id: id(), points: simplify(piece, 0.35) }));
+}
+
 export function translateItem(item, dx, dy) {
   if (!item) return item;
   const shift = (point) => ({ ...point, x: point.x + dx, y: point.y + dy });

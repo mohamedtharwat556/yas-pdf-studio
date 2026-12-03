@@ -1,29 +1,61 @@
-MIT License
+YAS PDF Studio — Proprietary Software Licence
+Copyright (c) 2026 YAS PDF Studio. All rights reserved.
 
-Copyright (c) 2026 YAS PDF Studio
+This software, including its source code, compiled programs (the Windows executable and the Android
+application), design, documentation and all related files (the "Software"), is the property of
+YAS PDF Studio and is protected by copyright law.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Licence to use. A customer who has bought an activation code may install and use the Software on
+   the single device that code was issued for. The 3-day trial may be used for evaluation only.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Restrictions. Without prior written permission from YAS PDF Studio, no one may:
+   a. copy, modify, translate or create derivative works of the Software or its source code;
+   b. sell, rent, lend, sublicense, publish or otherwise distribute the Software or any part of it;
+   c. reverse engineer, decompile or disassemble the Software, except where the law expressly
+      permits it despite this restriction;
+   d. remove, bypass or disable the licence, trial or activation checks;
+   e. share, publish or resell activation codes.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. Ownership. The Software is licensed, not sold. All rights not expressly granted here are reserved
+   by YAS PDF Studio.
+
+4. No warranty. The Software is provided "as is", without warranty of any kind, express or implied.
+   In no event shall YAS PDF Studio be liable for any damages arising from the use of, or inability
+   to use, the Software.
+
+5. Termination. This licence ends automatically if any of these terms is broken.
 
 ---
 
-YAS PDF Studio bundles third-party software that is licensed separately. See
-THIRD-PARTY-NOTICES.md for the notices that must ship with every distribution:
-PDF.js (Apache License 2.0), pdf-lib (MIT), tesseract.js and its language data
-(Apache License 2.0), React (MIT), Vite (MIT), Capacitor (MIT), Electron (MIT)
-and the Base-14 font data under public/pdfjs/standard_fonts.
+ترخيص برنامج YAS PDF Studio — جميع الحقوق محفوظة
+حقوق النشر © 2026 YAS PDF Studio.
+
+هذا البرنامج، بما في ذلك الكود المصدري والنسخ المبنية (ملف Windows وتطبيق Android) والتصميم والوثائق
+وكل الملفات المرتبطة به، ملك لـ YAS PDF Studio ومحمي بقوانين حقوق النشر.
+
+1. حق الاستخدام: العميل الذي اشترى كود تفعيل يحق له تثبيت البرنامج واستخدامه على الجهاز الواحد الذي صدر
+   له الكود فقط. الفترة التجريبية (3 أيام) للتقييم فقط.
+
+2. الممنوعات: لا يجوز لأي شخص بدون إذن كتابي مسبق من YAS PDF Studio:
+   أ. نسخ البرنامج أو كوده المصدري أو تعديله أو ترجمته أو بناء أعمال مشتقة منه؛
+   ب. بيع البرنامج أو تأجيره أو إعارته أو ترخيصه للغير أو نشره أو توزيعه كله أو جزء منه؛
+   ج. فك البرنامج أو تحليل كوده عكسياً، إلا في الحدود التي يسمح بها القانون صراحة؛
+   د. إزالة أو تجاوز أو تعطيل نظام الترخيص أو الفترة التجريبية أو التفعيل؛
+   هـ. مشاركة أكواد التفعيل أو نشرها أو إعادة بيعها.
+
+3. الملكية: البرنامج مرخَّص للاستخدام وليس مُباعاً، وكل الحقوق غير المذكورة صراحة هنا محفوظة.
+
+4. إخلاء المسؤولية: البرنامج مقدَّم «كما هو» بدون أي ضمان، ولا تتحمّل YAS PDF Studio أي مسؤولية
+   عن أضرار ناتجة عن استخدامه أو تعذّر استخدامه.
+
+5. الإنهاء: ينتهي هذا الترخيص تلقائياً عند مخالفة أي بند من بنوده.
+
+---
+
+Third-party components / المكوّنات الخارجية
+
+YAS PDF Studio bundles third-party software that is licensed separately under its own terms, which
+this licence does not change. See THIRD-PARTY-NOTICES.md for the notices that must ship with every
+distribution: PDF.js (Apache License 2.0), pdf-lib (MIT), tesseract.js and its language data (Apache
+License 2.0), React (MIT), Vite (MIT), Capacitor (MIT), Electron (MIT) and the Base-14 font data under
+public/pdfjs/standard_fonts.

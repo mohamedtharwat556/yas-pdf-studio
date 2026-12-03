@@ -158,6 +158,75 @@
   cursor: not-allowed;
 }
 
+/* Eraser sizes are shown as the rings they wipe with, so the biggest one looks like the hand it stands for. */
+.ws__erasers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.ws__eraser-size {
+  display: grid;
+  place-items: center;
+  min-block-size: 36px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ws__eraser-size[aria-pressed='true'] {
+  background: var(--brand-blue-soft);
+  border-color: var(--brand-blue);
+}
+
+.ws__eraser-size:disabled,
+.ws__palm-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ws__eraser-ring {
+  border: 2px solid var(--text-secondary);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+}
+
+.ws__palm-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 32px;
+  padding: 4px var(--space-2);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.ws__palm-toggle[aria-pressed='true'] {
+  color: var(--text-on-brand);
+  background: var(--surface-brand);
+  border-color: var(--border-brand);
+}
+
+.ws__palm-dot {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.ws__palm-toggle[aria-pressed='true'] .ws__palm-dot {
+  opacity: 1;
+}
+
 .ws__sidebar-note--keys {
   font-size: 0.66rem;
   letter-spacing: 0.01em;
@@ -191,6 +260,16 @@
   fill: none;
   stroke: var(--brand-accent);
   stroke-width: 2;
+}
+
+/* The nib dot is a promise, not ink: it shows where a hovering pen will come down and is gone the moment
+   the tip touches. A hollow ring in the tool's own colour, not a solid dot, so it can never be read as a
+   mark already on the sheet — and it never answers the pointer, which belongs to the stroke underneath. */
+.ink__nib {
+  fill: none;
+  stroke-width: 1.6;
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 /* The wipe under the hand, drawn at the exact reach that is erasing. A translucent disc rather than a hard
@@ -529,4 +608,107 @@
 [dir='rtl'] .ws__rail-btn[aria-pressed='true'],
 [dir='rtl'] .ws__rail-tile[aria-pressed='true'] {
   box-shadow: inset -3px 0 0 var(--brand-blue);
+}
+
+/* ---------------------------------------------------------------- tool settings beside the rail */
+
+.ws__tool-pop {
+  position: fixed;
+  z-index: 70;
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(17rem, calc(100vw - 16px));
+  max-block-size: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.ws__tool-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ws__tool-pop-close {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.ws__widths--row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ws__back-box {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.ws__pop-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* The on-screen flip: shows the colour the next stroke will be written in. */
+.ws__flip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 40px;
+  padding: 6px var(--space-3);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: start;
+}
+
+.ws__flip[aria-pressed='true'] {
+  border-color: var(--flip-color, var(--border-brand));
+  background: color-mix(in srgb, var(--flip-color, #1a73e8) 14%, var(--surface-panel));
+}
+
+.ws__flip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ws__flip-dot {
+  flex: 0 0 auto;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--flip-color, #111);
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+/* Six colours in one row inside the tool panel, so the whole panel fits beside the button on a short board. */
+.ws__tool-pop .ws__swatches {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ws__tool-pop .ws__swatch {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+  min-block-size: 0;
 }

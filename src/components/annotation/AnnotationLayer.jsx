@@ -23,7 +23,7 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
   const [editing, setEditing] = useState(null);
 
   const items = ink.itemsForPage(pageNumber);
-  const { tool, styleFor, selectedId, snapOn, gridOn, gridStep, sides, aid, present, palmErase, palmThreshold } = draw;
+  const { tool, styleFor, selectedId, snapOn, gridOn, gridStep, sides, aid, present, palmErase, palmThreshold, penBackAction } = draw;
   const selected = tool === 'select' && selectedId ? findItem(items, selectedId) : null;
   // The ink is written in the page's own frame and stays there whatever the reader does to the sheet, so
   // the layer paints that frame and turns the whole group once: a stroke drawn before a page was turned
@@ -129,6 +129,7 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
     referenceAngles,
     palmErase,
     palmThreshold,
+    penBackAction,
     ink,
     draw,
     labels,
@@ -136,7 +137,7 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
     editing,
     acceptEditor,
   });
-  const { draft, partial, notice, eraseHint, toUser, boxFor } = gestures;
+  const { draft, sideDrafts, partial, notice, eraseHint, hover, toUser, boxFor } = gestures;
 
   const visible = draft?.hide ? items.filter((item) => item.id !== draft.hide) : items;
   const preview = draft?.hide ? draft.item : null;
@@ -200,6 +201,9 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
             <InkItem key={item.id} item={item} />
           ))}
           {draft && draft.item ? <InkItem item={draft.item} /> : null}
+          {sideDrafts.map((side) => (
+            <InkItem key={side.id} item={side.item} />
+          ))}
           {reference ? (
             <path
               className="ink__reference"
@@ -215,6 +219,9 @@ export default function AnnotationLayer({ pageNumber, metric, rotation = 0, scal
           {eraseHint ? (
             <circle className="ink__erase-hint" cx={eraseHint.point.x} cy={eraseHint.point.y} r={eraseHint.radius} vectorEffect="non-scaling-stroke" />
           ) : null}
+          {/* The nib dot is drawn last of the pointer marks so it reads on top of the snap ring it may sit in,
+              and in the colour of the tool in hand so it announces the stroke rather than a generic cursor. */}
+          {hover ? <circle className="ink__nib" cx={hover.x} cy={hover.y} r={unit(3.4)} stroke={draftColor} vectorEffect="non-scaling-stroke" /> : null}
           <PresentationLayer tool={tool} present={present} pageNumber={pageNumber} width={width} height={height} unit={unit} />
           {selection ? <SelectionOverlay selection={selection} handleSize={handleSize} /> : null}
           <AidLayer

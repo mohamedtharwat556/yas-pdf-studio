@@ -10,3 +10,4 @@ export * from './annotationModel.js';
 export * from './board.js';
 
 export default annotationEngineStatus;
+export * from './boardPaper.js';

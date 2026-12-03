@@ -80,12 +80,16 @@ export async function loadToolStyle() {
   if (!value || typeof value !== 'object') return null;
   const style = {};
   if (typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)) style.color = value.color;
+  if (typeof value.altColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.altColor)) style.altColor = value.altColor;
   if (Number.isFinite(value.width) && value.width > 0 && value.width <= 120) style.width = value.width;
   return Object.keys(style).length ? style : null;
 }
 
 export async function saveToolStyle(style) {
   if (!style || typeof style !== 'object') return null;
-  await writeOne(STORES.settings, { key: TOOL_STYLE_KEY, value: { color: style.color || null, width: style.width || null } });
+  await writeOne(STORES.settings, {
+    key: TOOL_STYLE_KEY,
+    value: { color: style.color || null, altColor: style.altColor || null, width: style.width || null },
+  });
   return style;
 }

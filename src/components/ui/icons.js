@@ -22,6 +22,7 @@ export const ICONS = {
   fit: { d: ['M4 12h16', 'M8 8l-4 4 4 4', 'M16 8l4 4-4 4'] },
   maximize: { d: ['M4 9V4h5', 'M15 4h5v5', 'M20 15v5h-5', 'M9 20H4v-5'] },
   minimize: { d: ['M9 4v5H4', 'M20 9h-5V4', 'M15 20v-5h5', 'M4 15h5v5'] },
+  focus: { d: ['M4 9V5a1 1 0 0 1 1-1h4', 'M15 4h4a1 1 0 0 1 1 1v4', 'M20 15v4a1 1 0 0 1-1 1h-4', 'M9 20H5a1 1 0 0 1-1-1v-4'], c: [{ cx: 12, cy: 12, r: 2.4 }] },
   chevronLeft: { d: ['M15 5l-7 7 7 7'] },
   chevronRight: { d: ['M9 5l7 7-7 7'] },
   chevronUp: { d: ['M5 14l7-7 7 7'] },
@@ -63,6 +64,11 @@ export const ICONS = {
   magnet: { d: ['M6 4v8a6 6 0 0 0 12 0V4', 'M6 4h4', 'M14 4h4', 'M6 10h4', 'M14 10h4'] },
   // The scientific panel's mark is the shape a learner already knows from the desk: a body, a display and a
   // field of keys, so it is not mistaken for the settings gear that sits beside it on the toolbar.
+  timer: { c: [{ cx: 12, cy: 13, r: 8 }], d: ['M12 9v4l2.5 2', 'M9 2h6', 'M19 6l1.5-1.5'] },
+  record: { c: [{ cx: 12, cy: 12, r: 9 }, { cx: 12, cy: 12, r: 4 }], d: [] },
+  stop: { d: ['M7 7h10v10H7z'] },
+  dice: { d: ['M5 5h14v14H5z'], c: [{ cx: 9, cy: 9, r: 0.9 }, { cx: 15, cy: 15, r: 0.9 }, { cx: 15, cy: 9, r: 0.9 }, { cx: 9, cy: 15, r: 0.9 }] },
+  key: { c: [{ cx: 8, cy: 15, r: 4 }], d: ['M11 12l9-9', 'M17 6l3 3', 'M15 8l2 2'] },
   calculator: { d: ['M6 3h12v18H6z', 'M8.5 6h7v3.5h-7z', 'M9 13.5h.01', 'M12 13.5h.01', 'M15 13.5h.01', 'M9 17.5h.01', 'M12 17.5h.01', 'M15 17.5h.01'] },
   // The presentation marks are drawn from what the teacher sees on the board: a beam that lands in a point,
   // a shade that hides everything below the edge being pulled down, and a blank panel to write on.
@@ -93,6 +99,9 @@ export const ICONS = {
   // A picture lifted in as a page: a frame with a horizon, a slope and the sun, so it is never read as the
   // document mark beside it.
   picture: { d: ['M4 5h16v14H4z', 'M4 16l4.5-4.5 3 3L15 11l5 5'], c: [{ cx: 9.5, cy: 9, r: 1.4 }] },
+  // A printer reads as one at a glance: a sheet fed in at the top, the body that grips it, and the sheet it
+  // hands back. The lower tray is drawn the way the picture frame is, so the two are never confused.
+  printer: { d: ['M6 9V3h12v6', 'M6 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1', 'M6 14h12v8H6z'] },
   scissors: { c: [{ cx: 7.5, cy: 7, r: 2.5 }, { cx: 16.5, cy: 17, r: 2.5 }], d: ['M7.5 9.5l9 8', 'M20 4l-9 9', 'M4 20l9-9'] },
 };
 

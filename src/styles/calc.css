@@ -591,3 +591,446 @@ html[data-contrast='high'] .keypad__key {
   border-color: #000000;
   box-shadow: none;
 }
+
+/* ---------------------------------------------------------------- layout and large display */
+
+.calc__head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The machine and what sits beside it. In the floating panel they stack, with the side tools kept to one
+   short block so the keys, the answer and "put on page" are all on screen together. */
+.calc__layout {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+.calc__side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+.calc__side .calc__history {
+  max-block-size: 7.5rem;
+  overflow-y: auto;
+}
+
+/* The last sum stays on the display above the new one, the way the machine shows it, so the teacher can
+   say "and from that…" without scrolling back to a list. */
+.lcd__last {
+  margin-inline-start: auto;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--lcd-ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 70%;
+}
+
+/* Large display: the calculator takes the board. The screen and the keys share the left two thirds and grow
+   with the window, so a class at the back reads the answer; the settings, the history and "put on page" sit
+   in a column of their own. Nothing scrolls on the calculator tab at any size. */
+.calc--large {
+  inset: 2vh 2vw;
+  inline-size: auto;
+  max-block-size: none;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  padding: var(--space-4);
+  z-index: 80;
+}
+
+.calc--large .calc__head {
+  cursor: default;
+}
+
+.calc--large .calc__title {
+  font-size: 1.3rem;
+}
+
+.calc--large .calc__tabs {
+  max-inline-size: 40rem;
+}
+
+.calc--large .calc__tab {
+  font-size: 1rem;
+}
+
+.calc--large .calc__body {
+  overflow: hidden;
+  font-size: 1.15rem;
+}
+
+.calc--large .calc__body:has(.calc__fracs, .calc__dims) {
+  overflow-y: auto;
+}
+
+.calc--large .calc__layout {
+  grid-template-columns: minmax(0, 2.2fr) minmax(15rem, 1fr);
+  block-size: 100%;
+  align-items: stretch;
+}
+
+.calc--large .calc__machine {
+  max-inline-size: none;
+  margin: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-block-size: 0;
+  padding: var(--space-4);
+}
+
+.calc--large .lcd {
+  padding: var(--space-3) var(--space-4);
+}
+
+.calc--large .lcd__status {
+  font-size: 1rem;
+}
+
+.calc--large .lcd__input {
+  font-size: clamp(1.1rem, min(3.4vw, 5vh), 3rem);
+}
+
+.calc--large .lcd__answer {
+  font-size: clamp(1.6rem, min(6vw, 10vh), 5.5rem);
+  line-height: 1.1;
+}
+
+/* The screen of the machine never takes more than a third of the height: the keys below it have to stay
+   big enough to press on a short board. */
+.calc--large .lcd {
+  max-block-size: 34vh;
+  overflow: hidden;
+}
+
+.calc--large .keypad {
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(4px, 0.6vw, 10px);
+  min-block-size: 0;
+}
+
+.calc--large .keypad__key {
+  min-block-size: 0;
+  border-radius: var(--radius-md);
+}
+
+.calc--large .keypad__label {
+  font-size: clamp(0.85rem, min(2vw, 3.4vh), 2rem);
+}
+
+.calc--large .keypad__legend {
+  font-size: clamp(0.55rem, min(1vw, 1.6vh), 1rem);
+}
+
+.calc--large .calc__side {
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow-y: auto;
+}
+
+.calc--large .calc__side .calc__row--actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.calc--large .calc__side .calc__history {
+  max-block-size: none;
+}
+
+.calc--large .calc__history button {
+  font-size: 1.1rem;
+}
+
+/* A board in portrait — or a narrow window — puts the side column under the machine instead of squeezing it. */
+@media (max-aspect-ratio: 1/1) {
+  .calc--large .calc__layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .calc--large .calc__side .calc__history {
+    max-block-size: 8rem;
+  }
+}
+
+/* ---------------------------------------------------------------- classroom tools */
+
+.ct {
+  position: fixed;
+  top: var(--space-4);
+  inset-inline-start: calc(var(--space-4) + 5rem);
+  z-index: 61;
+  display: grid;
+  gap: var(--space-3);
+  inline-size: min(24rem, calc(100vw - 2 * var(--space-4)));
+  max-block-size: calc(100vh - 2 * var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.ct[hidden] {
+  display: none;
+}
+
+.ct__head,
+.ct__actions,
+.ct__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ct__head {
+  justify-content: space-between;
+}
+
+.ct__title {
+  font-weight: 700;
+}
+
+.ct__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.ct__pane {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The number the class reads: as large as the panel allows, in a face where every digit is the same width
+   so a running clock does not shimmer. */
+.ct__display {
+  display: block;
+  padding: var(--space-3);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 3.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #e8f5e9;
+  background: #1d2a22;
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.ct__display--done {
+  color: #fff;
+  background: #c62828;
+  animation: ct-flash 0.6s steps(2) 6;
+}
+
+.ct__display--pick {
+  font-family: var(--font-ui);
+  color: #fff8e1;
+  background: #283593;
+}
+
+.ct__display--rolling {
+  opacity: 0.75;
+}
+
+@keyframes ct-flash {
+  50% {
+    background: #ff8a80;
+  }
+}
+
+.ct__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ct__row--main {
+  gap: var(--space-2);
+}
+
+.ct__chip {
+  min-block-size: 36px;
+  padding: 4px var(--space-3);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.ct__chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ct__laps {
+  margin: 0;
+  padding-inline-start: 2.5rem;
+  font-family: ui-monospace, Consolas, monospace;
+  max-block-size: 9rem;
+  overflow-y: auto;
+}
+
+.ct__note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.ct__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.ct__field--names {
+  display: grid;
+}
+
+.ct__field input[type='number'] {
+  inline-size: 6rem;
+  font: inherit;
+  padding: 4px var(--space-2);
+}
+
+.ct__field textarea {
+  font: inherit;
+  padding: var(--space-2);
+  resize: vertical;
+}
+
+/* Large display: the clock or the chosen name fills the board for the whole room. */
+.ct--large {
+  inset: 3vh 3vw;
+  inline-size: auto;
+  max-block-size: none;
+  z-index: 82;
+  align-content: start;
+}
+
+.ct--large .ct__display {
+  font-size: clamp(4rem, 16vw, 14rem);
+  padding: var(--space-5, 2rem);
+}
+
+.ct--large .ct__chip,
+.ct--large .btn {
+  font-size: 1.1rem;
+}
+
+/* Short screens (Android boards at 720 or 540 px tall): the panel turns landscape — machine on one side,
+   settings and history on the other — and the keys share the height that is actually there, so the whole
+   keypad and the answer are on screen together with nothing to scroll. */
+@media (max-height: 820px) {
+  .calc:not(.calc--large) {
+    inline-size: min(44rem, calc(100vw - 2 * var(--space-3)));
+    max-block-size: calc(100vh - 2 * var(--space-3));
+    top: var(--space-3);
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .calc:not(.calc--large) .calc__layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(11rem, 1fr);
+    align-items: start;
+  }
+
+  .calc:not(.calc--large) .calc__machine {
+    padding: var(--space-2);
+    gap: var(--space-2);
+    max-inline-size: none;
+  }
+
+  .calc:not(.calc--large) .keypad__key {
+    min-block-size: clamp(22px, calc((100vh - 300px) / 9), 48px);
+    padding-block: 0;
+  }
+
+  .calc:not(.calc--large) .keypad__legend {
+    font-size: 0.55rem;
+  }
+
+  .calc:not(.calc--large) .calc__page {
+    display: none;
+  }
+
+  .calc:not(.calc--large) .lcd {
+    padding-block: 2px;
+  }
+
+  .calc:not(.calc--large) .calc__tab {
+    min-block-size: 30px;
+    padding-block: 2px;
+  }
+
+  .calc:not(.calc--large) .calc__side .calc__history {
+    max-block-size: calc(100vh - 330px);
+  }
+
+  .calc--large {
+    inset: 1vh 1vw;
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .calc--large .calc__machine {
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .calc--large .lcd__status {
+    font-size: 0.75rem;
+  }
+
+  .calc--large .lcd {
+    max-block-size: 22vh;
+    padding: 2px var(--space-3);
+    gap: 0;
+  }
+
+  .calc--large .lcd__answer {
+    font-size: clamp(1.4rem, min(6vw, 8vh), 3.4rem);
+    min-block-size: 0;
+  }
+
+  .calc--large .lcd__input {
+    font-size: clamp(1rem, 4vh, 2rem);
+  }
+
+  .calc--large .keypad {
+    gap: 3px;
+  }
+
+  .calc--large .calc__head .btn,
+  .calc--large .calc__tab {
+    min-block-size: 30px;
+    padding-block: 0;
+  }
+
+  .calc--large .calc__title {
+    font-size: 1rem;
+  }
+
+  .calc--large .calc__page {
+    display: none;
+  }
+}

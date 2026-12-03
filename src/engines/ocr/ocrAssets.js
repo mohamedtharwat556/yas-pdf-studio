@@ -16,13 +16,26 @@ export const OCR_DEFAULT_LANGUAGE = 'ara+eng';
 // `cacheMethod: 'none'` keeps tesseract's own copy of the traineddata out of IndexedDB. The default
 // writes the *ungzipped* model — tens of megabytes — into a second database next to the studio's own,
 // which is a lot of storage to spend avoiding one local read per session.
+//
+// The Android packager unzips every `.gz` asset it is given and drops the extension, so inside the APK the
+// models are `ara.traineddata`, already inflated. Asking for the `.gz` name there is a 404 and OCR never
+// starts; the Android build is told to read the plain files instead.
+export function isAndroidShell() {
+  try {
+    const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+    return Boolean(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() && cap.getPlatform?.() === 'android');
+  } catch {
+    return false;
+  }
+}
+
 export function ocrWorkerOptions() {
   return {
     workerPath: OCR_WORKER_PATH,
     corePath: OCR_CORE_PATH,
     langPath: OCR_LANG_PATH,
     cacheMethod: 'none',
-    gzip: true,
+    gzip: !isAndroidShell(),
   };
 }
 

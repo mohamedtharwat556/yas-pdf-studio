@@ -5,6 +5,9 @@
   height: 100dvh;
   min-height: 100dvh;
   background: var(--surface-app);
+  /* The focus handle and the drawer are pinned to the edges of the workspace rather than to the page, so
+     the workspace is their containing block. */
+  position: relative;
 }
 
 .ws:fullscreen {
@@ -466,5 +469,251 @@
 
   .ws__rail-caption {
     display: none;
+  }
+}
+
+/* Focus mode: the page is given the screen. The toolbar and the rail are taken out of the layout rather
+   than hidden inside it, so the viewer's row of the grid grows to the full viewport instead of leaving a
+   band of empty chrome above it. */
+.ws--focus .ws__body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+
+/* The handle is the only thing left on screen: a tab pinned to the middle of the leading edge, riding
+   above the page and the board. It stays under the drawer, so the drawer's own close button is what puts
+   the tools away once they are open. */
+.ws__tools-handle {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  transform: translateY(-50%);
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: calc(var(--touch-size) + var(--space-2));
+  padding: 0;
+  border: 1px solid var(--border-brand);
+  border-inline-start: none;
+  border-start-end-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+  background: var(--surface-brand);
+  color: var(--text-on-brand);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+
+.ws__tools-handle:focus-visible {
+  outline: 3px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ws__tools-handle:hover {
+    background: var(--brand-blue-hover);
+  }
+}
+
+/* The scrim is a dismiss target, not a dimmer: a press anywhere on the page behind the drawer closes it,
+   and the drawer covers the handle so the same press never re-opens what it just closed. */
+.ws__tools-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  background: rgba(8, 15, 26, 0.32);
+}
+
+.ws__tools-drawer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 13;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  inline-size: min(94vw, calc(var(--touch-size) * 3 + var(--space-8)));
+  background: var(--surface-panel);
+  border-inline-end: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.ws__tools-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.ws__tools-drawer-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The drawer scrolls as one column, so nothing inside it may shrink to make room: a flex child that did
+   would be squeezed to a sliver and its tools would vanish under the toolbar. */
+.ws__tools-drawer-scroll > * {
+  flex-shrink: 0;
+}
+
+/* Inside the drawer the toolbar is a menu rather than a bar: the action groups stack, and each button
+   takes the full width so the drawer reads as one column instead of a wrapped strip nobody can aim at. */
+.ws__tools-drawer .ws__toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  border-block-end: none;
+}
+
+.ws__tools-drawer .ws__group {
+  flex-direction: column;
+  align-items: stretch;
+  border-inline-end: none;
+  border-block-end: 1px solid var(--border-subtle);
+  padding: 0 0 var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.ws__tools-drawer .ws__group:last-child {
+  border-block-end: none;
+  padding-block-end: 0;
+  margin-block-end: 0;
+}
+
+.ws__tools-drawer .ws__group > .btn {
+  inline-size: 100%;
+  justify-content: flex-start;
+}
+
+/* The rail is a column here whatever the screen size: the drawer is taller than it is wide, and a strip
+   of tiles laid across it would wrap into an unreadable grid. */
+.ws__tools-drawer .ws__sidebar {
+  inline-size: 100%;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  max-block-size: none;
+  border: none;
+  border-radius: 0;
+  padding: var(--space-3) var(--space-2);
+}
+
+.ws__tools-drawer .ws__sidebar-label {
+  display: block;
+}
+
+.ws__tools-drawer .ws__sidebar-note {
+  display: block;
+}
+
+/* The board's paper sits under the ink and never takes a pointer: the strokes on top answer every touch. */
+.ws__board-paper {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+.ws__papers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ws__paper-pick {
+  min-block-size: 34px;
+  padding: 4px var(--space-3);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.ws__paper-pick[aria-pressed='true'] {
+  color: var(--text-on-brand);
+  background: var(--surface-brand);
+  border-color: var(--border-brand);
+}
+
+/* The record button pulses while the lesson is being recorded, so nobody forgets it is on. */
+.ws__rec-live {
+  animation: ws-rec 1.4s ease-in-out infinite;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes ws-rec {
+  50% {
+    box-shadow: 0 0 0 6px rgba(198, 40, 40, 0.25);
+  }
+}
+
+/* Boards and tablets: the toolbar is one row of icons, so the page keeps the height. On a 1080p Android
+   board running at 1.5x or 2x the window is only 720 or 540 pixels tall, and three rows of labelled
+   buttons took half of it. Every button keeps its name for touch-hold tooltips and screen readers; only
+   the visible caption is folded away. The drawer of focus mode is untouched and keeps its labels. */
+@media (max-height: 820px), (max-width: 1280px) {
+  .ws > .ws__toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-1);
+    scrollbar-width: thin;
+  }
+
+  .ws > .ws__toolbar .ws__group {
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+    gap: var(--space-1);
+    padding-inline-end: var(--space-2);
+  }
+
+  .ws > .ws__toolbar .ws__group:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .ws > .ws__toolbar .ws__title {
+    flex: 0 1 12rem;
+    max-inline-size: 14rem;
+  }
+
+  .ws > .ws__toolbar .ws__title-sub {
+    display: none;
+  }
+
+  .ws > .ws__toolbar .btn > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ws > .ws__toolbar .btn {
+    padding-inline: var(--space-2);
+  }
+
+  .ws > .ws__toolbar .ws__rec-live > span {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+  }
+
+  .ws__body {
+    padding: var(--space-2);
+    gap: var(--space-2);
   }
 }

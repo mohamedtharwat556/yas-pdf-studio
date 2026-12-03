@@ -10,3 +10,4 @@ export * from './drawMath.js';
 export * from './drawHistory.js';
 
 export default drawingEngineStatus;
+export * from './shapeRecognize.js';

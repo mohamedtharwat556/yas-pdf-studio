@@ -226,12 +226,11 @@ async function main() {
     const node = await session.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#pdf-file-input' });
     if (!node.nodeId) throw new Error('the file input is not reachable in the DOM');
     await session.send('DOM.setFileInputFiles', { nodeId: node.nodeId, files: [SOURCE_PDF] });
-    await waitFor(`document.querySelector('.open__info')`, { label: 'the import summary', timeout: 30000 });
-    await screenshot(path.join(OUT_DIR, 'desktop-01-imported.png'));
-
-    const opened = await sync(`(() => { const button = document.querySelector('.screen__actions button'); if (!button) return null;
-      button.click(); return button.textContent.trim(); })()`);
+    // Picking a file opens it straight in the workspace: the teacher never has to look for a second button.
+    await waitFor(`location.pathname.startsWith('/workspace/')`, { label: 'the workspace after import', timeout: 30000 });
+    const opened = await sync(`location.pathname`);
     await waitFor(`document.querySelector('.pdf__stage')`, { label: 'the workspace', timeout: 30000 });
+    await screenshot(path.join(OUT_DIR, 'desktop-01-imported.png'));
     const painted = await waitForValue(
       `(() => { const canvas = document.querySelector('.pdf__page[data-page="1"] canvas.pdf__canvas');
         if (!canvas || !(canvas.width > 0) || !(canvas.height > 0)) return null;

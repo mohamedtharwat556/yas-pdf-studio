@@ -10,4 +10,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('yasDesktop', {
   getSystemInfo: () => ipcRenderer.invoke('yas:system-info'),
+  getMachineId: () => ipcRenderer.invoke('yas:machine-id'),
+  readLicense: () => ipcRenderer.invoke('yas:license-read'),
+  writeLicense: (state) => ipcRenderer.invoke('yas:license-write', state),
+  captureWindow: true,
 });

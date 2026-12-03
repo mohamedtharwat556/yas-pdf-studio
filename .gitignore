@@ -26,3 +26,14 @@ scripts/.*
 21.md
 انلا.md
 ففف.md
+
+# The finished installers are copied to the project root by scripts/collect-builds.mjs; they are build
+# outputs, not source, and far too large for the repository.
+/*.exe
+/*.apk
+
+# The private key that makes activation codes. Never commit it; back it up somewhere safe.
+YAS-LICENSE-PRIVATE-KEY.json
+# Android release signing: the keystore and its passwords.
+*.keystore
+keystore.properties

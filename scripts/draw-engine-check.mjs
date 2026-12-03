@@ -9,6 +9,7 @@ import {
   constrainShape,
   distance,
   distanceToSegment,
+  eraseFromItem,
   hitTest,
   itemBounds,
   rectFromPoints,
@@ -18,6 +19,8 @@ import {
   translateItem,
 } from '../src/engines/drawing/drawMath.js';
 import { createAnnotationHistory } from '../src/engines/drawing/drawHistory.js';
+import { recognizeShape } from '../src/engines/drawing/shapeRecognize.js';
+import { BOARD_PAPERS, paperMarks } from '../src/engines/annotation/boardPaper.js';
 import {
   ANNOTATION_TOOLS,
   CONSTRUCTION_TOOLS,
@@ -423,6 +426,72 @@ check('a presentation tool is never ink, so the store refuses it', () => {
   const layer = normalizeLayer([pen, { tool: 'laser', points: [pt(1, 1)] }, { tool: 'curtain', points: [pt(2, 2)] }, { tool: 'spotlight', points: [pt(3, 3)] }], 1);
   assert.equal(layer.length, 1, 'a layer of presentation pointers keeps nothing from them');
   assert.equal(layer[0].tool, 'pen', 'and the real ink beside them is untouched');
+});
+
+check('the eraser cuts a stroke where it passes and keeps both halves', () => {
+  const stroke = { id: 's', tool: 'pen', width: 2, points: [pt(0, 0), pt(100, 0)] };
+  let n = 0;
+  const left = eraseFromItem(stroke, pt(50, 0), 5, () => `p${(n += 1)}`);
+  assert.equal(left.length, 2, 'a wipe through the middle leaves two pieces');
+  assert.ok(left.every((piece) => piece.tool === 'pen' && piece.color === stroke.color && piece.width === 2));
+  const [a, b] = left;
+  assert.ok(Math.max(...a.points.map((p) => p.x)) < 45, 'the left piece stops before the eraser');
+  assert.ok(Math.min(...b.points.map((p) => p.x)) > 55, 'the right piece starts after it');
+  assert.notEqual(a.id, b.id);
+});
+
+check('the eraser leaves untouched ink alone and removes shapes whole', () => {
+  const stroke = { id: 's', tool: 'pen', width: 2, points: [pt(0, 0), pt(100, 0)] };
+  assert.equal(eraseFromItem(stroke, pt(50, 40), 5), null, 'a wipe beside the stroke changes nothing');
+  assert.deepEqual(eraseFromItem(stroke, pt(0, 0), 200), [], 'a wipe larger than the stroke removes it');
+  const box = { id: 'r', tool: 'rectangle', width: 2, points: [pt(0, 0), pt(40, 40)] };
+  assert.deepEqual(eraseFromItem(box, pt(0, 20), 4), [], 'a shape goes as one piece');
+  assert.equal(eraseFromItem(box, pt(20, 20), 4), null, 'the inside of a rectangle is not its outline');
+});
+
+check('the eraser end of a stroke trims it instead of splitting it', () => {
+  const stroke = { id: 's', tool: 'highlighter', width: 4, points: [pt(0, 0), pt(30, 0), pt(60, 0)] };
+  const left = eraseFromItem(stroke, pt(60, 0), 8);
+  assert.equal(left.length, 1);
+  assert.ok(Math.max(...left[0].points.map((p) => p.x)) < 52);
+});
+
+check('shape assist turns rough shapes into neat ones and leaves writing alone', () => {
+  let seed = 7;
+  const noise = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280 - 0.5) * 3;
+  const circle = Array.from({ length: 41 }, (_, i) => {
+    const a = (i / 40) * Math.PI * 2;
+    return pt(100 + 50 * Math.cos(a) + noise(), 100 + 51 * Math.sin(a) + noise());
+  });
+  assert.deepEqual(recognizeShape(circle).map((s) => s.tool), ['ellipse']);
+  const box = [];
+  const edge = (a, b) => {
+    for (let i = 0; i < 10; i += 1) box.push(pt(a.x + ((b.x - a.x) * i) / 10 + noise(), a.y + ((b.y - a.y) * i) / 10 + noise()));
+  };
+  edge(pt(50, 0), pt(100, 0));
+  edge(pt(100, 0), pt(100, 80));
+  edge(pt(100, 80), pt(0, 80));
+  edge(pt(0, 80), pt(0, 0));
+  edge(pt(0, 0), pt(50, 0));
+  box.push(pt(51, 1));
+  assert.deepEqual(recognizeShape(box).map((s) => s.tool), ['rectangle']);
+  const level = Array.from({ length: 30 }, (_, i) => pt(i * 5, 10 + noise() * 0.5 + i * 0.1));
+  const [line] = recognizeShape(level);
+  assert.equal(line.tool, 'line');
+  assert.equal(line.points[0].y, line.points[1].y, 'a nearly level line is made exactly level');
+  const wave = Array.from({ length: 60 }, (_, i) => pt(i * 3, 20 * Math.sin(i / 3)));
+  assert.equal(recognizeShape(wave), null, 'handwriting is never turned into a shape');
+  assert.equal(recognizeShape([pt(0, 0), pt(1, 1)]), null);
+});
+
+check('every board paper draws inside the board', () => {
+  const metric = { width: 960, height: 600 };
+  for (const kind of BOARD_PAPERS) {
+    const { lines, dots } = paperMarks(kind, metric);
+    if (kind === 'plain') assert.equal(lines.length + dots.length, 0);
+    else assert.ok(lines.length + dots.length > 0, `${kind} has marks`);
+    for (const l of lines) assert.ok(l.x1 >= 0 && l.x2 <= 960 && l.y1 >= 0 && l.y2 <= 600, `${kind} stays on the board`);
+  }
 });
 
 for (const r of results) {

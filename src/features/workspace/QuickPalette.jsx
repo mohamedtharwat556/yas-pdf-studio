@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/ui/Icon';
+import EraserControls from './EraserControls';
 import { useApp } from '../../app/providers/SettingsProvider';
 
 // Colour and thickness are the two things a teacher changes mid-sentence, and once the rail becomes a
@@ -10,7 +11,25 @@ function QuickPalette({ draw }) {
   const { t } = useApp();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
-  const { style, palette, widths } = draw;
+  const { style, palette, widths, penBackAction } = draw;
+  const showBackColor = penBackAction === 'color';
+  const swatches = (current, onPick, label) => (
+    <div className="ws__swatches" role="group" aria-label={label}>
+      {palette.map((color) => (
+        <button
+          key={color}
+          type="button"
+          className={`ws__swatch${current === color ? ' ws__swatch--on' : ''}`}
+          style={{ backgroundColor: color }}
+          aria-pressed={current === color ? 'true' : 'false'}
+          title={`${label} · ${color}`}
+          onClick={() => onPick(color)}
+        >
+          <span className="sr-only">{color}</span>
+        </button>
+      ))}
+    </div>
+  );
 
   // A tap anywhere else dismisses the panel, and the dismiss swallows that tap so closing it does not also
   // put a mark on the page. Escape does the same for a keyboard.
@@ -39,22 +58,14 @@ function QuickPalette({ draw }) {
     <div className="ws__quick" ref={rootRef}>
       {open ? (
         <div className="ws__quick-panel" role="group" aria-label={t('ws.quick.tip')}>
-          <span className="ws__quick-label">{t('ws.tools.color')}</span>
-          <div className="ws__swatches" role="group" aria-label={t('ws.tools.color')}>
-            {palette.map((color) => (
-              <button
-                key={color}
-                type="button"
-                className={`ws__swatch${style.color === color ? ' ws__swatch--on' : ''}`}
-                style={{ backgroundColor: color }}
-                aria-pressed={style.color === color ? 'true' : 'false'}
-                title={color}
-                onClick={() => draw.updateStyle({ color })}
-              >
-                <span className="sr-only">{color}</span>
-              </button>
-            ))}
-          </div>
+          <span className="ws__quick-label">{t('ws.tools.frontColor')}</span>
+          {swatches(style.color, (color) => draw.updateStyle({ color }), t('ws.tools.frontColor'))}
+          {showBackColor ? (
+            <>
+              <span className="ws__quick-label">{t('ws.tools.backColor')}</span>
+              {swatches(style.altColor, (color) => draw.updateStyle({ altColor: color }), t('ws.tools.backColor'))}
+            </>
+          ) : null}
           <span className="ws__quick-label">{t('ws.tools.width')}</span>
           <div className="ws__widths" role="group" aria-label={t('ws.tools.width')}>
             {widths.map((width) => (
@@ -73,6 +84,7 @@ function QuickPalette({ draw }) {
               </button>
             ))}
           </div>
+          <EraserControls draw={draw} labelClass="ws__quick-label" />
         </div>
       ) : null}
       <button

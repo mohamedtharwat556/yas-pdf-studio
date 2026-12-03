@@ -4,8 +4,9 @@ import { createLessonPackage } from '../engines/export/lessonPackage.js';
 import { loadAllAnnotationLayers } from '../services/db/annotations.js';
 import { readDocumentBlob } from '../services/db/documents.js';
 import { exportFileName, saveBlob } from '../services/files/download.js';
+import { printBlob } from '../services/files/print.js';
 
-const IDLE = { status: 'idle', progress: null, result: null, error: null };
+const IDLE = { status: 'idle', action: null, progress: null, result: null, error: null };
 
 // The ink layer lives in two places at once: rows in IndexedDB and pages the teacher has touched this
 // session that are still in memory. Export reads both, and the in-memory copy wins, because a stroke
@@ -33,12 +34,14 @@ export default function usePdfExport({ documentId, documentName, blob, ink, lang
   const busyRef = useRef(false);
 
   // Every export starts the same way — flush the pen, gather the ink from memory and from the database, and
-  // find the original bytes — so that shared half lives here and each format only describes what it writes.
+  // find the original bytes — so that shared half lives here and each action only describes what it builds
+  // and where the result goes. Printing is the same file with a different destination, so it reuses this
+  // whole half rather than growing a second copy of it.
   const perform = useCallback(
-    async (build) => {
+    async (build, { deliver = saveBlob, action = 'export' } = {}) => {
       if (!documentId || busyRef.current) return null;
       busyRef.current = true;
-      setState({ status: 'busy', progress: { done: 0, total: 1 }, result: null, error: null });
+      setState({ status: 'busy', action, progress: { done: 0, total: 1 }, result: null, error: null });
       try {
         ink?.flush?.();
         const items = await collectInk(documentId, ink?.layers);
@@ -50,9 +53,10 @@ export default function usePdfExport({ documentId, documentName, blob, ink, lang
           throw missing;
         }
         const built = await build({ source, items });
-        const saved = await saveBlob(built.blob, built.filename);
+        const handed = await deliver(built.blob, built.filename);
         const next = {
-          status: saved ? 'done' : 'blocked',
+          status: handed ? 'done' : 'blocked',
+          action,
           progress: null,
           result: { ...built.result, filename: built.filename, bytes: built.blob.size },
           error: null,
@@ -60,7 +64,7 @@ export default function usePdfExport({ documentId, documentName, blob, ink, lang
         setState(next);
         return next;
       } catch (error) {
-        setState({ status: 'error', progress: null, result: null, error: { code: error?.code || 'unknown', message: error?.message || 'Export failed' } });
+        setState({ status: 'error', action, progress: null, result: null, error: { code: error?.code || 'unknown', message: error?.message || 'Export failed' } });
         return null;
       } finally {
         busyRef.current = false;
@@ -92,29 +96,62 @@ export default function usePdfExport({ documentId, documentName, blob, ink, lang
     [perform, documentName, suffix, language, includeInk]
   );
 
+  // Printing is the export that never reaches the disk: the same flattened file is built and then handed to
+  // the platform's own print dialog instead of the downloads folder. Sharing the builder is what keeps the
+  // sheet on paper and the exported copy the same drawing, and it is why a printed page carries the ink.
+  const runPrint = useCallback(
+    () =>
+      perform(
+        async ({ source, items }) => {
+          const { exportAnnotatedPdf } = await import('../engines/export/pdfExporter.js');
+          const out = await exportAnnotatedPdf({
+            source,
+            items: includeInk ? items : [],
+            documentName,
+            fallbackLanguage: language === 'ar' ? 'ar-EG' : 'en-US',
+            onProgress: (progress) => setState((current) => ({ ...current, progress })),
+            includeInk,
+          });
+          return {
+            blob: out.blob,
+            filename: exportFileName(documentName, suffix),
+            result: { kind: 'print', ...out.stats, language: out.language },
+          };
+        },
+        { deliver: (out) => printBlob(out), action: 'print' }
+      ),
+    [perform, documentName, suffix, language, includeInk]
+  );
+
   // A lesson package is the lesson rather than a picture of it: the untouched document, the ink as data and
   // a small manifest, in one file a teacher can carry to another machine and open again here.
   const runLesson = useCallback(
     () =>
-      perform(async ({ source, items }) => {
-        const pkg = await createLessonPackage({
-          pdfBlob: source,
-          pdfName: exportFileName(documentName, '', 'pdf'),
-          ink: items,
-          metadata: { pageCount, language: language === 'ar' ? 'ar-EG' : 'en-US' },
-        });
-        return {
-          blob: pkg.blob,
-          filename: exportFileName(documentName, suffix, 'zip'),
-          result: { kind: 'lesson', inkedPages: pkg.manifest.ink.pages, items: pkg.manifest.ink.items },
-        };
-      }),
+      perform(
+        async ({ source, items }) => {
+          const pkg = await createLessonPackage({
+            pdfBlob: source,
+            pdfName: exportFileName(documentName, '', 'pdf'),
+            ink: items,
+            metadata: { pageCount, language: language === 'ar' ? 'ar-EG' : 'en-US' },
+          });
+          return {
+            blob: pkg.blob,
+            filename: exportFileName(documentName, suffix, 'zip'),
+            result: { kind: 'lesson', inkedPages: pkg.manifest.ink.pages, items: pkg.manifest.ink.items },
+          };
+        },
+        { action: 'lesson' }
+      ),
     [perform, documentName, suffix, pageCount, language]
   );
 
   const dismiss = useCallback(() => setState(IDLE), []);
 
-  return useMemo(() => ({ ...state, run, runLesson, dismiss, busy: state.status === 'busy' }), [state, run, runLesson, dismiss]);
+  return useMemo(
+    () => ({ ...state, run, runPrint, runLesson, dismiss, busy: state.status === 'busy' }),
+    [state, run, runPrint, runLesson, dismiss]
+  );
 }
 
 // Export current page or range as PNG/JPG images

@@ -1,5 +1,6 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import Button from '../../components/ui/Button';
+import Icon from '../../components/ui/Icon';
 import Notice from '../../components/ui/Notice';
 import StatusPill from '../../components/ui/StatusPill';
 import TouchTestPad from './TouchTestPad';
@@ -9,57 +10,67 @@ import { buildRawSummary, copyText, countByStatus } from '../../services/diagnos
 import { STATUS } from '../../services/diagnostics/status';
 import { statusLabel } from '../../utils/statusLabel';
 import { dictionary, DEFAULT_LANGUAGE } from '../../utils/i18n/dictionary';
-import { formatDateTime, formatNumber } from '../../utils/format';
+import { formatDateTime } from '../../utils/format';
+
+// What a teacher or an installer needs to see first: the device, its screen, its touch input and its
+// storage. The browser's identity strings and the offline shell's internals are for whoever supports the
+// install, so they are folded away under "technical details" instead of filling the page.
+const MAIN_GROUPS = ['diag.group.device', 'diag.group.display', 'diag.group.input', 'diag.group.storage'];
+
+function GroupRows({ group, t }) {
+  return (
+    <div className="diag-rows">
+      {group.items.map((row) => (
+        <div className="diag-row" key={row.id}>
+          <span className="diag-row__label">{t(row.labelKey)}</span>
+          <span className="diag-row__value">
+            <span className="diag-row__data">{row.value}</span>
+            {row.note ? <span className="diag-row__note">{row.note}</span> : null}
+          </span>
+          <StatusPill status={row.status} label={statusLabel(t, row.status)} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function DiagnosticsScreen() {
   const { t, locale } = useApp();
   const { report, loading, error, rerun } = useDiagnostics();
   const [copied, setCopied] = useState(null);
-  const rawRef = useRef(null);
 
   const totals = useMemo(() => (report ? countByStatus(report) : null), [report]);
-  const raw = useMemo(() => (report ? buildRawSummary(report, dictionary[DEFAULT_LANGUAGE]) : ''), [report]);
-  const rawLines = useMemo(() => (raw ? raw.split('\n').length : 0), [raw]);
-  const rawFields = useMemo(
-    () => (report ? report.groups.reduce((sum, group) => sum + group.items.length, 0) : 0),
-    [report],
-  );
+  // The shareable report keeps English headings so two boards can be compared line by line; it is only
+  // produced on demand now, for the copy and download buttons, never printed on the page.
+  const summary = useMemo(() => (report ? buildRawSummary(report, dictionary[DEFAULT_LANGUAGE]) : ''), [report]);
+  const mainGroups = report ? report.groups.filter((group) => MAIN_GROUPS.includes(group.key)) : [];
+  const technicalGroups = report ? report.groups.filter((group) => !MAIN_GROUPS.includes(group.key)) : [];
 
   const copy = useCallback(async () => {
-    const ok = await copyText(raw);
+    const ok = await copyText(summary);
     setCopied(ok ? 'ok' : 'failed');
     if (ok) setTimeout(() => setCopied(null), 4000);
-  }, [raw]);
+  }, [summary]);
 
-  // The report is written to a file so it can be attached to a rollout ticket without the clipboard, which
-  // some board browsers refuse to a page that was never given focus.
+  // Written to a file so it can be sent without the clipboard, which some board browsers refuse.
   const download = useCallback(() => {
-    if (!raw) return;
+    if (!summary) return;
     try {
       const stamp = new Date(report?.generatedAt || Date.now()).toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      const url = URL.createObjectURL(new Blob([raw], { type: 'text/plain;charset=utf-8' }));
+      const url = URL.createObjectURL(new Blob([summary], { type: 'text/plain;charset=utf-8' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = `yas-device-report-${stamp}.txt`;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch {
       setCopied('failed');
     }
-  }, [raw, report]);
+  }, [summary, report]);
 
-  // Selecting the block by hand on a touch screen is fiddly, so a tap on the text takes the whole report.
-  const selectReport = useCallback(() => {
-    const node = rawRef.current;
-    const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
-    if (!node || !selection) return;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }, []);
+  const ready = totals && totals.unsupported === 0;
 
   return (
     <div className="screen">
@@ -73,110 +84,82 @@ function DiagnosticsScreen() {
             <Button variant="primary" icon="refresh" onClick={rerun} disabled={loading}>
               {t('common.retry')}
             </Button>
-            <Button variant="outline" icon="download" onClick={copy} disabled={!report}>
-              {copied === 'ok' ? t('common.copied') : t('common.copy')}
-            </Button>
-            <Button variant="ghost" icon="touch" href="#pointer-test">
+            <Button variant="outline" icon="touch" href="#pointer-test">
               {t('diag.cta.pad')}
             </Button>
           </div>
         </div>
-
-        {report ? (
-          <div className="row">
-            <StatusPill status={STATUS.SUPPORTED} label={`${t('status.supported')}: ${totals.supported}`} />
-            <StatusPill status={STATUS.UNSUPPORTED} label={`${t('status.unsupported')}: ${totals.unsupported}`} />
-            <StatusPill status={STATUS.UNKNOWN} label={`${t('status.unknown')}: ${totals.unknown}`} />
-            <StatusPill status={STATUS.NEEDS_TESTING} label={`${t('status.needsTesting')}: ${totals.needsTesting}`} />
-            <span className="card__meta">{formatDateTime(report.generatedAt, locale)}</span>
-          </div>
-        ) : null}
       </header>
 
-      <Notice tone="warn" icon="alert" title={t('diag.banner.title')}>
-        {t('diag.banner.body')}
-      </Notice>
+      {report ? (
+        <section className={`card diag-verdict${ready ? ' diag-verdict--ok' : ' diag-verdict--bad'}`}>
+          <div className="diag-verdict__head">
+            <span className="diag-verdict__icon" aria-hidden="true">
+              <Icon name={ready ? 'check' : 'alert'} size={30} />
+            </span>
+            <div className="stack">
+              <h2>{ready ? t('diag.verdict.ok') : t('diag.verdict.bad', { n: totals.unsupported })}</h2>
+              <p>{ready ? t('diag.verdict.okBody') : t('diag.verdict.badBody')}</p>
+            </div>
+          </div>
+          <div className="row">
+            <StatusPill status={STATUS.SUPPORTED} label={`${t('status.supported')}: ${totals.supported}`} />
+            {totals.unsupported ? (
+              <StatusPill status={STATUS.UNSUPPORTED} label={`${t('status.unsupported')}: ${totals.unsupported}`} />
+            ) : null}
+            <StatusPill status={STATUS.NEEDS_TESTING} label={`${t('status.needsTesting')}: ${totals.needsTesting}`} />
+            <StatusPill status={STATUS.UNKNOWN} label={`${t('status.unknown')}: ${totals.unknown}`} />
+            <span className="card__meta">{formatDateTime(report.generatedAt, locale)}</span>
+          </div>
+          <div className="row">
+            <Button variant="outline" icon="copy" onClick={copy}>
+              {copied === 'ok' ? t('common.copied') : t('diag.report.copy')}
+            </Button>
+            <Button variant="ghost" icon="download" onClick={download}>
+              {t('diag.raw.download')}
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       {report?.failures?.length ? (
         <Notice tone="warn" icon="alert" title={t('diag.error')}>
           {report.failures.join(' · ')}
         </Notice>
       ) : null}
-
       {copied === 'failed' ? <Notice tone="error">{t('common.copyFailed')}</Notice> : null}
-      {error ? <Notice tone="error" title={t('diag.error')}>{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" title={t('diag.error')}>
+          {error}
+        </Notice>
+      ) : null}
       {loading && !report ? <p>{t('common.running')}</p> : null}
 
-      {report
-        ? report.groups.map((group) => (
-            <section className="diag-group" key={group.key}>
-              <h2>{t(group.key)}</h2>
-              <div className="diag-rows">
-                {group.items.map((row) => (
-                  <div className="diag-row" key={row.id}>
-                    <span className="diag-row__label">{t(row.labelKey)}</span>
-                    <span className="diag-row__value">
-                      <span className="diag-row__data">{row.value}</span>
-                      {row.note ? <span className="diag-row__note">{row.note}</span> : null}
-                    </span>
-                    <StatusPill status={row.status} label={statusLabel(t, row.status)} />
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))
-        : null}
+      {mainGroups.map((group) => (
+        <section className="diag-group" key={group.key}>
+          <h2>{t(group.key)}</h2>
+          <GroupRows group={group} t={t} />
+        </section>
+      ))}
+
+      <Notice tone="info" icon="touch" title={t('diag.banner.title')}>
+        {t('diag.banner.body')}
+      </Notice>
 
       <TouchTestPad />
 
-      <section className="card diag-raw">
-        <div className="card__title">
-          <div className="stack">
-            <h2>{t('diag.raw.title')}</h2>
-            <p>{t('diag.raw.body')}</p>
-          </div>
-          <div className="diag-raw__actions">
-            <Button variant="outline" icon="download" onClick={download} disabled={!raw}>
-              {t('diag.raw.download')}
-            </Button>
-          </div>
-        </div>
-
-        <div className="row">
-          <span className="pill pill--unknown">
-            {t('diag.raw.version')}: v{__APP_VERSION__}
-          </span>
-          {report ? (
-            <span className="pill pill--unknown">
-              {t('diag.raw.generated')}: {formatDateTime(report.generatedAt, locale)}
-            </span>
-          ) : null}
-          <span className="pill pill--unknown">
-            {t('diag.raw.fields')}: {formatNumber(rawFields, locale)}
-          </span>
-          <span className="pill pill--unknown">
-            {t('diag.raw.lines')}: {formatNumber(rawLines, locale)}
-          </span>
-        </div>
-
-        <code
-          ref={rawRef}
-          className="diag-raw__text"
-          tabIndex={0}
-          aria-label={t('diag.raw.title')}
-          title={t('diag.raw.selectAll')}
-          onClick={selectReport}
-        >
-          {raw || '—'}
-        </code>
-
-        <div className="row">
-          <Button variant="ghost" icon="copy" onClick={selectReport} disabled={!raw}>
-            {t('diag.raw.selectAll')}
-          </Button>
-          <span className="field__hint">{t('diag.raw.hint')}</span>
-        </div>
-      </section>
+      {technicalGroups.length ? (
+        <details className="diag-tech">
+          <summary>{t('diag.tech.title')}</summary>
+          <p className="field__hint">{t('diag.tech.body')}</p>
+          {technicalGroups.map((group) => (
+            <section className="diag-group" key={group.key}>
+              <h2>{t(group.key)}</h2>
+              <GroupRows group={group} t={t} />
+            </section>
+          ))}
+        </details>
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SEARCH_STATUS, createSearchSession, groupMatchesByPage, searchDocument } from '../engines/pdf';
+import { SEARCH_STATUS, createSearchSession, groupMatchesByPage, prepareQuery, searchDocument } from '../engines/pdf';
 import { loadOcrMapForDocument } from '../services/db/ocrText';
 
 const EMPTY = [];
@@ -45,7 +45,10 @@ export default function usePdfSearch({ doc, numPages = 0, documentId = null } = 
   const run = useCallback(
     async (text) => {
       const term = String(text ?? '').trim();
-      if (!doc || term.length < 2) {
+      // A term of nothing but tatweel, harakat or separators folds away to an empty query — which is what
+      // copy-pasting out of a justified Arabic line produces. Scanning the document for it reads every page
+      // to find nothing, so it is refused here instead.
+      if (!doc || term.length < 2 || !prepareQuery(term)) {
         tokenRef.current += 1;
         setRunning(false);
         setState(IDLE_STATE);

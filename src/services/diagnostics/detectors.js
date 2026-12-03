@@ -267,7 +267,10 @@ export async function collectAppShell() {
   return [
     item('sw', 'diag.app.sw', booleanStatus(shell.serviceWorkerApi),
       `active: ${shell.registrationActive} · waiting: ${shell.registrationWaiting} · secure context: ${shell.secureContext}`),
-    item('swControl', 'diag.app.controller', booleanStatus(shell.controlledByServiceWorker),
+    // On the very first launch the worker installs but cannot yet serve the page that registered it; that is
+    // normal and fixes itself on the next start, so it is not counted as a missing feature.
+    item('swControl', 'diag.app.controller',
+      shell.controlledByServiceWorker ? STATUS.SUPPORTED : shell.serviceWorkerApi ? STATUS.NEEDS_TESTING : STATUS.UNSUPPORTED,
       shell.controlledByServiceWorker ? 'requests are served by the registered worker' : 'worker not controlling this page load yet',
       shell.controlledByServiceWorker ? null : 'A second reload usually hands control to the worker.'),
     item('precache', 'diag.app.cache', shell.precache.found ? STATUS.SUPPORTED : STATUS.UNKNOWN,

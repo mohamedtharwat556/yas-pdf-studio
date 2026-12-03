@@ -47,42 +47,66 @@
   overflow-wrap: anywhere;
 }
 
-.diag-raw {
+.diag-verdict {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  border-inline-start: 6px solid var(--border-strong);
 }
 
-.diag-raw .card__title {
-  flex-wrap: wrap;
+.diag-verdict--ok {
+  border-inline-start-color: #2e7d32;
 }
 
-.diag-raw__actions {
+.diag-verdict--bad {
+  border-inline-start-color: #c62828;
+}
+
+.diag-verdict__head {
   display: flex;
-  gap: var(--space-2);
-  margin-inline-start: auto;
+  align-items: center;
+  gap: var(--space-3);
 }
 
-.diag-raw code {
-  display: block;
-  padding: var(--space-3);
-  background: var(--surface-sunken);
+.diag-verdict__head h2 {
+  margin: 0;
+}
+
+.diag-verdict__head p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.diag-verdict__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 56px;
+  block-size: 56px;
+  border-radius: 50%;
+  color: #fff;
+  background: #2e7d32;
+}
+
+.diag-verdict--bad .diag-verdict__icon {
+  background: #c62828;
+}
+
+/* Browser and shell internals stay folded until someone who supports the install opens them. */
+.diag-tech {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  font-size: 0.82rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  font-family: 'Cascadia Mono', 'Segoe UI Mono', ui-monospace, monospace;
+  border-radius: var(--radius-md);
 }
 
-/* The report is long and has to be readable on a board: it scrolls inside the card instead of pushing the
-   rest of the screen down, and the whole block can be taken with one tap rather than a slow drag-select. */
-.diag-raw__text {
-  max-block-size: 46vh;
-  overflow: auto;
-  cursor: text;
-  user-select: text;
-  -webkit-user-select: text;
+.diag-tech > summary {
+  font-weight: 700;
+  cursor: pointer;
+  min-block-size: 36px;
+  display: flex;
+  align-items: center;
 }
 
 .touchpad {
@@ -276,3 +300,152 @@
     padding: var(--space-5) var(--space-4);
   }
 }
+
+/* The calibration pad is a slab of board to touch, big enough for the back of a marker-sized pen. */
+.calib {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.calib__pad {
+  display: grid;
+  place-content: center;
+  gap: var(--space-1);
+  min-block-size: 9rem;
+  padding: var(--space-3);
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--surface-sunken);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  touch-action: none;
+  user-select: none;
+}
+
+.calib__pad--on {
+  color: var(--text-primary);
+  border-color: var(--border-brand);
+  background: color-mix(in srgb, var(--surface-brand) 8%, var(--surface-sunken));
+}
+
+/* ---------------------------------------------------------------- licence */
+
+.lic__bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-3);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4a3500;
+  background: #ffe8a3;
+  border-block-end: 1px solid #e8c766;
+}
+
+.lic__bar-link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.lic__lock {
+  display: grid;
+  place-items: center;
+  min-block-size: 100vh;
+  padding: var(--space-4);
+  background: var(--surface-canvas);
+}
+
+.lic__card {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: min(36rem, 100%);
+  padding: var(--space-5, 2rem);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.lic__card h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.lic__panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lic__device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lic__label {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Read out loud over the phone, so it is big, spaced and in a face where 0 and O differ. */
+.lic__id {
+  padding: var(--space-2) var(--space-3);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  user-select: all;
+}
+
+.lic__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.lic__code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.95rem;
+  padding: var(--space-2);
+  resize: vertical;
+  word-break: break-all;
+}
+
+/* Settings → Advanced: the maintenance cards fold away under one large, touchable heading. */
+.settings__advanced { display: flex; flex-direction: column; gap: var(--space-4, 16px); }
+.settings__advanced-summary {
+  display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none;
+  min-height: var(--touch-target, 48px); font-size: 1.15rem; font-weight: 600;
+}
+.settings__advanced-summary::-webkit-details-marker { display: none; }
+.settings__advanced-summary::after { content: '▾'; margin-inline-start: auto; transition: transform 0.15s; }
+.settings__advanced:not([open]) .settings__advanced-summary::after { transform: rotate(-90deg); }
+[dir='rtl'] .settings__advanced:not([open]) .settings__advanced-summary::after { transform: rotate(90deg); }
+.settings__advanced > .card { box-shadow: none; }
+
+/* The trial's last day, and a trial that ran out during a lesson: the same bar, hard to miss. */
+.lic__bar--urgent { background: #c62828; color: #fff; font-weight: 600; }
+.lic__bar--urgent .lic__bar-link { color: #fff; }
+
+/* Settings → "Try your board here": a big pad that names what touched it. */
+.touchtest__pad {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 180px; border: 2px dashed var(--border, #cbd5e1); border-radius: 14px;
+  background: var(--surface-2, #f1f5f9); touch-action: none; user-select: none; text-align: center; padding: 16px;
+}
+.touchtest__pad strong { font-size: 1.35rem; }
+.touchtest__pad--palm, .touchtest__pad--back { border-style: solid; border-color: #2e7d32; background: #e8f5e9; }
+.touchtest__pad--palmOff { border-style: solid; border-color: #ef6c00; background: #fff3e0; }
+.touchtest__pad--finger, .touchtest__pad--tip { border-style: solid; border-color: #1565c0; background: #e3f2fd; }
+.touchtest__warn { color: #b71c1c; font-weight: 600; }
+.calib__reading { display: flex; gap: 24px; font-size: 1.15rem; }
+.calib__done { color: #2e7d32; font-weight: 700; }

@@ -7,6 +7,7 @@ export default function Segmented({ options, value, onChange, ariaLabel }) {
           type="button"
           className="segmented__item"
           aria-pressed={option.value === value}
+          disabled={option.disabled || undefined}
           onClick={() => onChange(option.value)}
         >
           {option.label}

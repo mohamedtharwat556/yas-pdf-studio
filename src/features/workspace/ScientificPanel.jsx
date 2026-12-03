@@ -228,6 +228,35 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
     }
     return null;
   });
+  // Large display turns the panel into the class's calculator: the screen fills most of the board so the
+  // back row can read it, the keys grow to match, and everything that is not a key moves to a column at
+  // the side instead of hanging under the keypad where it has to be scrolled to.
+  const [large, setLarge] = useState(() => {
+    try {
+      return localStorage.getItem('yas.calc.large') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleLarge = useCallback(() => {
+    setLarge((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem('yas.calc.large', next ? '1' : '0');
+      } catch {
+        // Unavailable storage only means the choice is not remembered next time.
+      }
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    if (!open || !large) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') toggleLarge();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, large, toggleLarge]);
   const panelPosRef = useRef(panelPos);
   useEffect(() => {
     panelPosRef.current = panelPos;
@@ -238,6 +267,7 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
     // Buttons inside the header (the close control) keep their own clicks; only the title bar drags.
     if (event.target.closest('button')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.currentTarget.closest('.calc--large')) return;
     const header = event.currentTarget;
     const panel = header.closest('.calc');
     if (!panel) return;
@@ -381,8 +411,24 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
     });
   }, []);
 
+  // The machine's rule after "=": a digit or a function starts a new sum, an operator carries on from the
+  // answer. Without it the next sum is glued to the end of the last one and the teacher has to clear first.
+  const justAnswered = state.lines.calc !== '' && !state.errors.calc && state.ans !== null;
   const append = useCallback(
     (piece) => {
+      if (justAnswered) {
+        const carry = /^(\s*mod\s|[+\-*/^!%]|\*10\^)/.test(piece);
+        const fresh = carry ? show(state.ans) + piece : piece;
+        historyRef.current = -1;
+        setState((current) => ({
+          ...current,
+          expression: fresh,
+          lines: { ...current.lines, calc: '' },
+          errors: { ...current.errors, calc: '' },
+        }));
+        placeCaret(fresh.length);
+        return;
+      }
       const at = Math.max(0, Math.min(caretRef.current, state.expression.length));
       historyRef.current = -1;
       setState((current) => ({
@@ -393,7 +439,7 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
       }));
       placeCaret(at + piece.length);
     },
-    [placeCaret, state.expression],
+    [justAnswered, placeCaret, show, state.ans, state.expression],
   );
 
   const pressKey = useCallback(
@@ -485,13 +531,18 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
   const keyName = (key) => (/^[a-z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/.test(key.aria) ? t(key.aria) : key.aria);
 
   const calculatorBody = (
-    <>
+    <div className="calc__layout">
       <div className="calc__machine">
         <div className="lcd" dir="ltr">
           <div className="lcd__status">
             <span className={`lcd__flag${shift ? ' lcd__flag--on' : ''}`}>S</span>
             <span className="lcd__flag lcd__flag--on">{angleMode === 'deg' ? 'D' : 'R'}</span>
             <span className={`lcd__flag${state.memory === null ? '' : ' lcd__flag--on'}`}>M</span>
+            {state.history[0] ? (
+              <span className="lcd__last">
+                {state.history[0].expression} = {state.history[0].answer}
+              </span>
+            ) : null}
           </div>
           <input
             ref={inputRef}
@@ -513,6 +564,12 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
               caretRef.current = event.target.selectionStart ?? caretRef.current;
             }}
             onKeyDown={(event) => {
+              // Typing on a keyboard after "=" follows the same rule as the keys on screen.
+              if (justAnswered && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                event.preventDefault();
+                append(event.key === 'x' ? '*' : event.key);
+                return;
+              }
               if (event.key === 'Enter') {
                 event.preventDefault();
                 historyRef.current = -1;
@@ -550,6 +607,7 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
         </div>
       </div>
 
+      <div className="calc__side">
       <div className="calc__row">
         <Segmented
           options={[
@@ -605,7 +663,8 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
           ))}
         </ul>
       ) : null}
-    </>
+      </div>
+    </div>
   );
 
   // ---------------------------------------------------------------- fractions, ratios, proportions, percent
@@ -861,7 +920,7 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
     : undefined;
 
   return (
-    <aside className="calc" aria-label={t('calc.title')} style={panelStyle}>
+    <aside className={`calc${large ? ' calc--large' : ''}`} aria-label={t('calc.title')} style={large ? undefined : panelStyle}>
       <header
         className="calc__head"
         onPointerDown={onHeaderPointerDown}
@@ -873,7 +932,17 @@ export default function ScientificPanel({ open, onClose, tab, setTab, viewport, 
           <Icon name="calculator" size={20} />
           {t('calc.title')}
         </span>
-        <Button variant="ghost" icon="close" onClick={onClose} aria-label={t('common.close')} />
+        <span className="calc__head-actions">
+          <Button
+            variant="ghost"
+            icon={large ? 'minimize' : 'maximize'}
+            onClick={toggleLarge}
+            aria-pressed={large}
+            aria-label={t(large ? 'calc.large.off' : 'calc.large.on')}
+            title={t(large ? 'calc.large.off' : 'calc.large.on')}
+          />
+          <Button variant="ghost" icon="close" onClick={onClose} aria-label={t('common.close')} />
+        </span>
       </header>
       <nav className="calc__tabs" aria-label={t('calc.tabs')}>
         {[

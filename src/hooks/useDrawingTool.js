@@ -4,9 +4,9 @@ import { PALETTE, PRESENTATION_TOOLS, WIDTHS, toolDefaults } from '../engines/an
 import { clampSides } from '../engines/geometry/shapes.js';
 import { GRID_SPACINGS } from '../engines/geometry/overlays.js';
 import { loadToolStyle, saveToolStyle } from '../services/db/annotations.js';
-import { PALM_ERASE_LEVELS } from '../services/db/settings.js';
+import { ERASER_SIZES, PALM_ERASE_LEVELS } from '../services/db/settings.js';
 
-const DEFAULT_STYLE = { color: PALETTE[0], width: WIDTHS[1] };
+const DEFAULT_STYLE = { color: PALETTE[0], width: WIDTHS[1], altColor: PALETTE[3] };
 const GRID_STEPS = GRID_SPACINGS.map((entry) => entry.pt);
 const AID_KINDS = ['ruler', 'protractor'];
 const NO_PRESENT = { point: null, pointPage: null, curtain: 1, curtainPage: null };
@@ -21,11 +21,17 @@ const NO_PRESENT = { point: null, pointPage: null, curtain: 1, curtainPage: null
 // are deliberately not persisted — they are laid down for one explanation and swept away with the board.
 export default function useDrawingTool() {
   const { settings, update } = useApp();
-  const [tool, setToolState] = useState('select');
+  // A teacher opens a lesson to write on it, so the pen is in hand from the start. Two fingers still move
+  // and zoom the page, and Select is one tap away on the rail.
+  const [tool, setToolState] = useState('pen');
   const [style, setStyle] = useState(DEFAULT_STYLE);
   const [selectedId, setSelectedId] = useState(null);
   const [aid, setAid] = useState(null);
   const [present, setPresent] = useState(NO_PRESENT);
+  // The pen turned over by hand. Many classroom boards cannot tell the two ends of a passive pen apart, so
+  // the teacher flips it on screen instead: while this is on, every stroke is written in the back colour.
+  const [manualBack, setManualBack] = useState(false);
+  const toggleManualBack = useCallback(() => setManualBack((on) => !on), []);
   const styleLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -75,8 +81,25 @@ export default function useDrawingTool() {
   const gridOn = settings.geometryGrid === true;
   // The wipe reads the same two preferences in the overlay and in the settings screen, so the threshold the
   // teacher chose is one number, not two that can drift apart.
-  const palmErase = settings.palmErase !== false;
+  const palmErase = settings.palmErase === true;
   const palmThreshold = PALM_ERASE_LEVELS[settings.palmSensitivity] || PALM_ERASE_LEVELS.balanced;
+  // What the other end of the stylus does is a preference, so both the rail and the gesture machine read
+  // it from here instead of keeping a copy that could fall out of step with the settings screen.
+  const penBackAction = settings.penBackAction || 'color';
+  // One eraser size for the rail, the back of the pen and the palm, kept as a preference so the circle a
+  // teacher chose this morning is the one in their hand this afternoon.
+  const eraserSize = ERASER_SIZES[settings.eraserSize] ? settings.eraserSize : 'medium';
+  const eraserRadius = ERASER_SIZES[eraserSize];
+  const setEraserSize = useCallback((next) => update('eraserSize', ERASER_SIZES[next] ? next : 'medium'), [update]);
+  const shapeAssist = settings.shapeAssist === true;
+  const toggleShapeAssist = useCallback(() => update('shapeAssist', !shapeAssist), [shapeAssist, update]);
+  const togglePalm = useCallback(() => update('palmErase', !palmErase), [palmErase, update]);
+  const penTipDetect = settings.penTipDetect === 'size' ? 'size' : 'button';
+  const penTipSize = Number(settings.penTipSize) > 0 ? Number(settings.penTipSize) : 0;
+  // What a bare finger does on the page: write like the pen, or move the page while only the pen writes.
+  // On a board that reports both ends of the pen as a touch the finger cannot be told from the pen, so
+  // there the finger always writes.
+  const fingerMode = settings.fingerMode === 'pan' && penTipDetect !== 'size' ? 'pan' : 'write';
 
   const setSides = useCallback((next) => update('polygonSides', clampSides(next)), [update]);
   const toggleSnap = useCallback(() => update('geometrySnap', !snapOn), [snapOn, update]);
@@ -86,17 +109,21 @@ export default function useDrawingTool() {
     update('geometryGridStep', GRID_STEPS[(index + 1) % GRID_STEPS.length]);
   }, [gridStep, update]);
 
+  // `variant` is the tip the teacher is writing with: the nib by default, and the back of the pen when it
+  // is flipped over. A pen with two colours is one pen, so the second colour rides on the same style
+  // object and every ink tool — not just the pen — answers with it.
   const styleFor = useCallback(
-    (wanted) => {
+    (wanted, variant = null) => {
       const defaults = toolDefaults(wanted);
+      const color = (variant === 'back' ? style.altColor : style.color) || defaults.color;
       if (wanted === 'highlighter') {
-        return { color: style.color || defaults.color, width: Math.max(10, style.width * 4), opacity: defaults.opacity };
+        return { color, width: Math.max(10, style.width * 4), opacity: defaults.opacity };
       }
-      if (wanted === 'text') return { color: style.color || defaults.color, width: defaults.width, opacity: 1, fontSize: defaults.fontSize };
+      if (wanted === 'text') return { color, width: defaults.width, opacity: 1, fontSize: defaults.fontSize };
       // A polygon carries its side count the way a pen carries its colour: the teacher sets it once and the
       // next ten shapes all match the last one.
-      if (wanted === 'polygon') return { color: style.color || defaults.color, width: style.width, opacity: 1, sides };
-      return { color: style.color || defaults.color, width: style.width, opacity: 1 };
+      if (wanted === 'polygon') return { color, width: style.width, opacity: 1, sides };
+      return { color, width: style.width, opacity: 1 };
     },
     [style, sides]
   );
@@ -160,6 +187,18 @@ export default function useDrawingTool() {
       cycleGridStep,
       palmErase,
       palmThreshold,
+      penBackAction,
+      eraserSize,
+      eraserRadius,
+      setEraserSize,
+      togglePalm,
+      manualBack,
+      toggleManualBack,
+      shapeAssist,
+      toggleShapeAssist,
+      penTipDetect,
+      penTipSize,
+      fingerMode,
       aid,
       placeAid,
       moveAid,
@@ -187,6 +226,18 @@ export default function useDrawingTool() {
       cycleGridStep,
       palmErase,
       palmThreshold,
+      penBackAction,
+      eraserSize,
+      eraserRadius,
+      setEraserSize,
+      togglePalm,
+      manualBack,
+      toggleManualBack,
+      shapeAssist,
+      toggleShapeAssist,
+      penTipDetect,
+      penTipSize,
+      fingerMode,
       aid,
       placeAid,
       moveAid,

@@ -158,6 +158,41 @@ check('search normalisation folds Arabic variants and diacritics', () => {
   assert.ok(matchesInPageText({ ...record, hasText: false }, 'الدرس').length === 0, 'a scanned page has no text layer');
 });
 
+check('search folds the Arabic shapes a typed query never carries', () => {
+  assert.equal(prepareQuery('مؤسسة'), prepareQuery('موسسه'), 'waw with hamza reads as waw');
+  assert.equal(prepareQuery('قائلة'), prepareQuery('قايله'), 'yeh with hamza reads as yeh');
+  assert.equal(prepareQuery('على'), prepareQuery('علي'), 'alef maksura reads as yeh');
+  assert.equal(prepareQuery('مُدَرِّس'), 'مدرس', 'harakat are dropped rather than kept as letters');
+  assert.equal(prepareQuery('الصفحة ٣'), prepareQuery('الصفحة 3'), 'Arabic-Indic digits fold to ASCII');
+  assert.equal(prepareQuery('۳۴'), '34', 'extended Arabic-Indic digits fold too');
+  assert.equal(prepareQuery('\u200fالدرس\u200f'), 'الدرس', 'bidi marks are not part of the word');
+  assert.equal(prepareQuery('\u00a0الدرس'), 'الدرس', 'a non-breaking space collapses like any space');
+  assert.equal(prepareQuery('\uFEFB'), 'لا', 'a presentation form falls back to its base letters');
+  assert.equal(prepareQuery('٠١٢٣٤٥٦٧٨٩'), '0123456789');
+});
+
+check('a highlight stays on the word when folding shortens the line', () => {
+  const line = 'كتابُ الطالب';
+  const record = {
+    pageNumber: 2,
+    hasText: true,
+    charCount: line.length,
+    lines: [
+      {
+        text: line,
+        parts: [
+          { start: 0, end: 5, transform: [1, 0, 0, 1, 0, 0], width: 30, height: 12, raw: 'كتابُ' },
+          { start: 6, end: line.length, transform: [1, 0, 0, 1, 40, 0], width: 40, height: 12, raw: 'الطالب' },
+        ],
+      },
+    ],
+  };
+  const hit = matchesInPageText(record, prepareQuery('الطالب'));
+  assert.equal(hit.length, 1);
+  assert.equal(hit[0].parts.length, 1, 'only the item that carries the word is highlighted');
+  assert.equal(hit[0].parts[0].start, 6, 'the highlight starts where the word starts, not scaled off it');
+});
+
 check('a word split across two show-text items still matches', () => {
   const record = {
     pageNumber: 3,

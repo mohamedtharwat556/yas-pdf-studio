@@ -1,7 +1,7 @@
 import { STORES, readAll, readOne, writeOne, removeOne, clearStore, countStore } from './database';
 import { deletePagesForDocument, clearPages } from './pages';
 import { deleteAnnotationsForDocument, clearAnnotations } from './annotations';
-import { clearReadingPositions, deleteReadingPosition } from './positions';
+import { clearReadingPositions, clearLastOpenedDocument, deleteReadingPosition, loadLastOpenedDocument } from './positions';
 import { clearSheetOrders, deleteSheetOrder } from './sheets';
 import { clearAssets, deleteAssetsForDocument } from './assets';
 import { createId } from '../../utils/id';
@@ -90,6 +90,10 @@ export async function deleteDocument(id) {
   await removeOne(STORES.documents, id);
   await deletePagesForDocument(id);
   await deleteReadingPosition(id);
+  // A pointer at a document that no longer exists would put a resume card on the home screen that
+  // opens nothing, so it goes with the document it points at.
+  const lastOpened = await loadLastOpenedDocument().catch(() => null);
+  if (lastOpened?.documentId === id) await clearLastOpenedDocument();
   await deleteSheetOrder(id);
   // Pictures the reader lifted into this document have no meaning without it.
   await deleteAssetsForDocument(id);
@@ -101,6 +105,7 @@ export async function clearDocuments() {
   await clearStore(STORES.documents);
   await clearPages();
   await clearReadingPositions();
+  await clearLastOpenedDocument();
   await clearSheetOrders();
   await clearAnnotations();
   await clearAssets();

@@ -15,6 +15,7 @@ import usePdfZoom from '../../hooks/usePdfZoom';
 import usePageAssets from '../../hooks/usePageAssets';
 import usePageOcr from '../../hooks/usePageOcr';
 import usePageSheets from '../../hooks/usePageSheets';
+import { cancelInkGestures, pinchState } from '../../hooks/pinchState';
 import { sheetKind } from '../../engines/pages';
 import { rasterizePdfPages } from '../../engines/pages/pdfImport';
 import {
@@ -521,6 +522,88 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     scrollNode.addEventListener('wheel', onWheel, { passive: false });
     return () => scrollNode.removeEventListener('wheel', onWheel);
   }, [scrollNode, zoomIn, zoomOut]);
+
+  // Two fingers that land together zoom the page. The stack is scaled as a picture while the fingers move —
+  // repainting every page at every step would stutter on a board — and the real zoom is applied once they
+  // lift. A second finger that arrives later is a second writer, not a pinch, and is left to the ink layer.
+  const pinchZoomRef = useRef(null);
+  pinchZoomRef.current = (ratio) => {
+    anchorRef.current = scroll.anchorNow();
+    zoom.setScale(zoom.scale * ratio);
+  };
+  useEffect(() => {
+    if (!scrollNode) return undefined;
+    const touches = new Map();
+    let pinch = null;
+    const stackNode = () => scrollNode.querySelector('.pdf__stack');
+    const finish = (apply) => {
+      const node = stackNode();
+      if (node) {
+        node.style.transform = '';
+        node.style.transformOrigin = '';
+      }
+      const ratio = pinch?.ratio || 1;
+      pinch = null;
+      pinchState.active = false;
+      if (apply && Math.abs(ratio - 1) > 0.02) pinchZoomRef.current?.(ratio);
+    };
+    const down = (event) => {
+      if (event.pointerType !== 'touch') return;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY, t: event.timeStamp });
+      if (touches.size !== 2 || pinch) return;
+      const [a, b] = [...touches.values()];
+      if (Math.abs(a.t - b.t) > 350) return;
+      const rect = scrollNode.getBoundingClientRect();
+      pinch = {
+        ids: [...touches.keys()],
+        start: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        ratio: 1,
+      };
+      pinchState.active = true;
+      cancelInkGestures();
+      event.stopPropagation();
+      const node = stackNode();
+      if (node) {
+        const ox = (a.x + b.x) / 2 - rect.left + scrollNode.scrollLeft;
+        const oy = (a.y + b.y) / 2 - rect.top + scrollNode.scrollTop;
+        node.style.transformOrigin = `${ox}px ${oy}px`;
+      }
+    };
+    const move = (event) => {
+      const known = touches.get(event.pointerId);
+      if (!known) return;
+      known.x = event.clientX;
+      known.y = event.clientY;
+      if (!pinch) return;
+      event.stopPropagation();
+      const [a, b] = pinch.ids.map((id) => touches.get(id));
+      if (!a || !b) return;
+      const ratio = Math.hypot(a.x - b.x, a.y - b.y) / pinch.start;
+      const limited = Math.max(0.25 / Math.max(0.05, zoom.scale), Math.min(5 / Math.max(0.05, zoom.scale), ratio));
+      pinch.ratio = limited;
+      const node = stackNode();
+      if (node) node.style.transform = `scale(${limited})`;
+    };
+    const up = (event) => {
+      if (!touches.has(event.pointerId)) return;
+      touches.delete(event.pointerId);
+      if (pinch && pinch.ids.includes(event.pointerId)) {
+        event.stopPropagation();
+        finish(event.type === 'pointerup');
+      }
+    };
+    scrollNode.addEventListener('pointerdown', down, true);
+    scrollNode.addEventListener('pointermove', move, true);
+    scrollNode.addEventListener('pointerup', up, true);
+    scrollNode.addEventListener('pointercancel', up, true);
+    return () => {
+      scrollNode.removeEventListener('pointerdown', down, true);
+      scrollNode.removeEventListener('pointermove', move, true);
+      scrollNode.removeEventListener('pointerup', up, true);
+      scrollNode.removeEventListener('pointercancel', up, true);
+      if (pinch) finish(false);
+    };
+  }, [scrollNode, zoom.scale]);
 
   if (!blob) {
     return (

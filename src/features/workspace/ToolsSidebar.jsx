@@ -1,5 +1,7 @@
-import { memo } from 'react';
+import { memo, useCallback, useState } from 'react';
 import Icon from '../../components/ui/Icon';
+import EraserControls from './EraserControls';
+import ToolOptions, { TOOLS_WITH_OPTIONS } from './ToolOptions';
 import { useApp } from '../../app/providers/SettingsProvider';
 import { GRID_SPACINGS } from '../../engines/geometry/overlays.js';
 import { POLYGON_MAX_SIDES, POLYGON_MIN_SIDES } from '../../engines/geometry/shapes.js';
@@ -43,7 +45,7 @@ function RailButton({ id, icon, caption, hint, active, disabled, onPick }) {
       aria-pressed={active ? 'true' : 'false'}
       disabled={disabled}
       title={hint}
-      onClick={() => onPick(id)}
+      onClick={(event) => onPick(id, event)}
     >
       <Icon name={icon} size={24} />
       <span className="ws__rail-caption">{caption}</span>
@@ -71,8 +73,45 @@ function RailTile({ id, icon, caption, hint, active, disabled, onPick }) {
 
 function ToolsSidebar({ draw, enabled, boardOpen, onToggleBoard }) {
   const { t } = useApp();
-  const { tool, style, widths, palette, sides, setSides, snapOn, gridOn, gridStep } = draw;
+  const { tool, style, widths, palette, sides, setSides, snapOn, gridOn, gridStep, penBackAction } = draw;
   const gridLabel = GRID_SPACINGS.find((entry) => entry.pt === gridStep)?.labelKey || 'ws.grid.normal';
+  // The second colour only means something while the back of the pen is a second tip; when the teacher has
+  // asked that end to erase or to highlight, a row of swatches it can never use would be a lie.
+  const showBackColor = penBackAction === 'color';
+  // Picking a pen, a shape or the eraser opens its settings right beside the button; picking it again
+  // while the panel is open closes it.
+  const [options, setOptions] = useState(null);
+  const closeOptions = useCallback(() => setOptions(null), []);
+  const pickTool = useCallback(
+    (id, event) => {
+      draw.setTool(id);
+      if (!TOOLS_WITH_OPTIONS.includes(id) || !event?.currentTarget) {
+        setOptions(null);
+        return;
+      }
+      const rect = event.currentTarget.getBoundingClientRect();
+      setOptions((open) => (open && open.tool === id ? null : { tool: id, anchor: { top: rect.top, left: rect.left, right: rect.right } }));
+    },
+    [draw]
+  );
+  const swatches = (current, onPick, label) => (
+    <div className="ws__swatches" role="group" aria-label={label}>
+      {palette.map((color) => (
+        <button
+          key={color}
+          type="button"
+          className={`ws__swatch${current === color ? ' ws__swatch--on' : ''}`}
+          style={{ backgroundColor: color }}
+          aria-pressed={current === color ? 'true' : 'false'}
+          disabled={!enabled}
+          title={`${label} · ${color}`}
+          onClick={() => onPick(color)}
+        >
+          <span className="sr-only">{color}</span>
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <aside className="ws__sidebar" aria-label={t('ws.tools.label')} aria-disabled={enabled ? undefined : 'true'}>
@@ -88,27 +127,35 @@ function ToolsSidebar({ draw, enabled, boardOpen, onToggleBoard }) {
             hint={enabled ? `${t(entry.labelKey)} · ${entry.key}` : `${t(entry.labelKey)} · ${t('ws.tools.needdoc')}`}
             active={enabled && tool === entry.id}
             disabled={!enabled}
-            onPick={draw.setTool}
+            onPick={pickTool}
           />
         ))}
       </div>
+      {options ? <ToolOptions tool={options.tool} anchor={options.anchor} draw={draw} onClose={closeOptions} /> : null}
 
-      <div className="ws__swatches" role="group" aria-label={t('ws.tools.color')}>
-        {palette.map((color) => (
-          <button
-            key={color}
-            type="button"
-            className={`ws__swatch${style.color === color ? ' ws__swatch--on' : ''}`}
-            style={{ backgroundColor: color }}
-            aria-pressed={style.color === color ? 'true' : 'false'}
-            disabled={!enabled}
-            title={color}
-            onClick={() => draw.updateStyle({ color })}
-          >
-            <span className="sr-only">{color}</span>
-          </button>
-        ))}
-      </div>
+      {/* The nib and the other end of the pen carry a colour each, and both are set here so a teacher can
+          finish a sentence in black and write the correction in green without leaving the board. */}
+      <span className="ws__sidebar-label">{t('ws.tools.frontColor')}</span>
+      {swatches(style.color, (color) => draw.updateStyle({ color }), t('ws.tools.frontColor'))}
+
+      {showBackColor ? (
+        <>
+          <span className="ws__sidebar-label">{t('ws.tools.backColor')}</span>
+          {swatches(style.altColor, (color) => draw.updateStyle({ altColor: color }), t('ws.tools.backColor'))}
+        </>
+      ) : null}
+      <button
+        type="button"
+        className="ws__flip"
+        aria-pressed={draw.manualBack ? 'true' : 'false'}
+        disabled={!enabled}
+        onClick={draw.toggleManualBack}
+        title={t('ws.flip.hint')}
+        style={{ '--flip-color': draw.manualBack ? style.altColor : style.color }}
+      >
+        <span className="ws__flip-dot" aria-hidden="true" />
+        {draw.manualBack ? t('ws.flip.on') : t('ws.flip.off')}
+      </button>
 
       <div className="ws__widths" role="group" aria-label={t('ws.tools.width')}>
         {widths.map((width) => (
@@ -131,6 +178,8 @@ function ToolsSidebar({ draw, enabled, boardOpen, onToggleBoard }) {
           </button>
         ))}
       </div>
+
+      <EraserControls draw={draw} enabled={enabled} />
 
       <span className="ws__sidebar-label ws__sidebar-label--group">{t('ws.geometry.label')}</span>
 

@@ -6,6 +6,7 @@
   "main": "electron/main.cjs",
   "description": "YAS PDF Studio - offline-first interactive PDF teaching platform (Phase 02 PDF viewer engine)",
   "author": "YAS PDF Studio",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "vendor:pdfjs": "node scripts/copy-pdfjs-assets.mjs",
     "vendor:ocr": "node scripts/copy-ocr-assets.mjs",
@@ -14,6 +15,9 @@
     "check:pdf": "node scripts/pdf-engine-check.mjs",
     "check:draw": "node scripts/draw-engine-check.mjs",
     "check:export": "node scripts/export-engine-check.mjs",
+    "check:lesson": "node scripts/lesson-check.mjs",
+    "check:license": "node scripts/license-check.mjs",
+    "license": "node scripts/license-keygen.mjs",
     "check:geometry": "node scripts/geometry-check.mjs",
     "check:sheets": "node scripts/sheets-check.mjs",
     "check:calc": "node scripts/scientific-check.mjs",
@@ -31,10 +35,10 @@
     "desktop": "npm run build && electron .",
     "desktop:start": "electron .",
     "package:dir": "npm run build && electron-builder --dir",
-    "package:win": "npm run build && electron-builder --win",
+    "package:win": "npm run build && electron-builder --win && node scripts/collect-builds.mjs exe",
     "android:add": "cap add android",
     "android:sync": "npm run build && cap sync android",
-    "android:apk": "npm run build && cap sync android && cd android && gradlew.bat assembleDebug"
+    "android:apk": "npm run build && cap sync android && node scripts/collect-builds.mjs apk"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",

@@ -4,7 +4,6 @@ export const NAV_ITEMS = [
   { to: '/recent', key: 'nav.recent', icon: 'clock', group: 'teach' },
   { to: '/workspace', key: 'nav.workspace', icon: 'pen', group: 'teach' },
   { to: '/settings', key: 'nav.settings', icon: 'settings', group: 'system' },
-  { to: '/diagnostics', key: 'nav.diagnostics', icon: 'monitor', group: 'system' },
 ];
 
 export const NAV_GROUPS = [

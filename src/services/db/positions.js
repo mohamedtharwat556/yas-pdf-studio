@@ -1,6 +1,9 @@
 import { STORES, readAll, readOne, removeOne, writeOne } from './database';
 
 const PREFIX = 'position:';
+// "Which lesson was I in?" is a second pointer, and it is document-independent: the position above
+// answers the question once a document is open, this one answers it when the reader comes back.
+const LAST_OPENED_KEY = 'session:last-opened';
 
 function keyFor(documentId) {
   return `${PREFIX}${documentId}`;
@@ -47,4 +50,32 @@ export async function clearReadingPositions() {
   const keys = rows.filter((row) => String(row?.key || '').startsWith(PREFIX)).map((row) => row.key);
   await Promise.all(keys.map((key) => removeOne(STORES.settings, key)));
   return keys.length;
+}
+
+// Written when a document is opened, so the home screen can offer the lesson the reader was in. It
+// shares the settings store with the positions above for the same reason: no schema migration.
+export async function saveLastOpenedDocument(documentId) {
+  if (!documentId) return null;
+  const value = { documentId, at: Date.now() };
+  await writeOne(STORES.settings, { key: LAST_OPENED_KEY, value });
+  return value;
+}
+
+export async function loadLastOpenedDocument() {
+  try {
+    const row = await readOne(STORES.settings, LAST_OPENED_KEY);
+    const value = row?.value;
+    if (!value || !value.documentId) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearLastOpenedDocument() {
+  try {
+    await removeOne(STORES.settings, LAST_OPENED_KEY);
+  } catch {
+    // Losing the pointer only costs the reader one tap; it is not a failure worth reporting.
+  }
 }
