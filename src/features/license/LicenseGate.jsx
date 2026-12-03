@@ -151,7 +151,7 @@ export default function LicenseGate({ children }) {
             <h1>
               <Icon name="key" size={26} /> {t('license.expiredTitle')}
             </h1>
-            <p>{license.rolledBack ? t('license.rolledBack') : t('license.expiredBody')}</p>
+            <p>{t('license.expiredBody')}</p>
             <ActivationPanel license={license} onActivated={refresh} />
           </div>
         </main>

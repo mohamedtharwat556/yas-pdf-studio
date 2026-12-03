@@ -10,7 +10,8 @@ import { verifyActivationWith, verifyShortCode } from './verify.js';
 //
 // The trial's start is written in three places — localStorage, IndexedDB and, on the desktop, a file beside
 // the app's data — and the earliest one wins, so clearing one of them does not restart the trial. A clock
-// wound back by more than a couple of hours ends the trial rather than extending it.
+// that goes backwards (a board whose clock reset to an old date after a power cut) does not end the trial
+// and does not extend it either: time keeps being counted from wherever the clock now stands.
 
 export const TRIAL_DAYS = 3;
 const DAY = 24 * 60 * 60 * 1000;
@@ -157,8 +158,12 @@ async function readStored() {
   const valid = copies.filter((copy) => copy && typeof copy === 'object');
   const firstRun = Math.min(...valid.map((copy) => Number(copy.firstRun)).filter((n) => n > 0), Infinity);
   const lastSeen = Math.max(0, ...valid.map((copy) => Number(copy.lastSeen) || 0));
+  const used = Math.max(0, ...valid.map((copy) => Number(copy.used) || 0));
+  // The clock reading of the last visit, which may be behind lastSeen if the clock went backwards.
+  const clocks = valid.map((copy) => Number(copy.clock)).filter((n) => n > 0);
+  const clock = clocks.length ? Math.max(...clocks) : lastSeen;
   const code = valid.map((copy) => copy.code).find((value) => typeof value === 'string' && value) || null;
-  return { firstRun: Number.isFinite(firstRun) ? firstRun : null, lastSeen, code };
+  return { firstRun: Number.isFinite(firstRun) ? firstRun : null, lastSeen, clock, used, code };
 }
 
 async function writeStored(state) {
@@ -178,26 +183,43 @@ async function writeStored(state) {
   await writeMark(state.firstRun);
 }
 
+// How much of the trial has been used, counted so a wrong clock can neither end it nor stretch it.
+// `lastSeen` is the latest time ever read, `clock` the reading of the last visit and `used` the time counted
+// so far. While the clock runs normally, time since the last visit counts. When it has gone backwards,
+// nothing counts at the jump, and time keeps counting from the new reading; once it is set right again the
+// jump forward up to the latest time ever seen is not counted twice. Calendar days since the first run are
+// a floor whenever the clock is right, so leaving the studio closed does not pause the trial.
+export function trialStep(stored, now) {
+  const firstRun = stored.firstRun || now;
+  const lastSeen = Math.max(stored.lastSeen || 0, 0);
+  const clock = stored.clock || lastSeen || now;
+  let used = stored.used || 0;
+  const behind = clock < lastSeen - ROLLBACK_SLACK;
+  if (now >= clock) {
+    // Back from a wrong date to the right one: only time past the latest real reading is new.
+    used += behind && now > lastSeen ? now - lastSeen : now - clock;
+  }
+  used = Math.max(used, now - firstRun);
+  return { firstRun, lastSeen: Math.max(lastSeen, now), clock: now, used };
+}
+
 // The whole answer the app needs: licensed, still in the trial (and for how long), or locked.
 export async function readLicense(now = Date.now()) {
   const deviceId = await getDeviceId();
   const stored = await readStored();
   const firstRun = stored.firstRun || now;
-  const rolledBack = stored.lastSeen > 0 && now < stored.lastSeen - ROLLBACK_SLACK;
-  const state = { firstRun, lastSeen: Math.max(stored.lastSeen, now), code: stored.code };
+  const state = { ...trialStep({ ...stored, firstRun }, now), code: stored.code };
   await writeStored(state);
 
   if (stored.code && (await verifyActivation(deviceId, stored.code))) {
     return { state: 'licensed', deviceId, code: stored.code };
   }
-  const ends = firstRun + TRIAL_DAYS * DAY;
-  const msLeft = rolledBack ? 0 : Math.max(0, ends - now);
+  const msLeft = Math.max(0, TRIAL_DAYS * DAY - state.used);
   return {
     state: msLeft > 0 ? 'trial' : 'expired',
     deviceId,
     msLeft,
     daysLeft: Math.ceil(msLeft / DAY),
-    rolledBack,
   };
 }
 
@@ -206,7 +228,7 @@ export async function activate(code) {
   const clean = String(code || '').replace(/\s+/g, '');
   if (!(await verifyActivation(deviceId, clean))) return false;
   const stored = await readStored();
-  await writeStored({ firstRun: stored.firstRun || Date.now(), lastSeen: Math.max(stored.lastSeen, Date.now()), code: clean });
+  await writeStored({ ...trialStep(stored, Date.now()), code: clean });
   return true;
 }
 

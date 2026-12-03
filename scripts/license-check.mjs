@@ -65,6 +65,41 @@ await check('a short code opens its device, however it is typed, and no other', 
   assert.equal(await verifyShortCode(device, 'YAS-1234'), false);
 });
 
+const { trialStep, TRIAL_DAYS } = await import('../src/services/license/license.js');
+const H = 60 * 60 * 1000;
+const D = 24 * H;
+const T0 = Date.UTC(2026, 11, 1, 8);
+const left = (state) => TRIAL_DAYS * D - state.used;
+function run(times) {
+  let state = {};
+  for (const now of times) state = trialStep(state, now);
+  return state;
+}
+
+await check('the trial runs three calendar days, closed or open', () => {
+  assert.ok(left(run([T0, T0 + 2 * D])) > 0);
+  assert.ok(left(run([T0, T0 + 3 * D + H])) <= 0);
+});
+
+await check('a clock reset to an old date does not end the trial', () => {
+  const state = run([T0, T0 + 2 * H, Date.UTC(2020, 0, 1)]);
+  assert.ok(left(state) > 2 * D, `left ${left(state) / H}h`);
+});
+
+await check('a clock left on an old date does not stretch the trial', () => {
+  const old = Date.UTC(2020, 0, 1);
+  const times = [T0, T0 + H, old];
+  for (let h = 1; h <= 80; h += 1) times.push(old + h * H);
+  assert.ok(left(run(times)) <= 0);
+});
+
+await check('setting the clock right again counts only the time really gone', () => {
+  const old = Date.UTC(2020, 0, 1);
+  const state = run([T0, T0 + H, old, old + 5 * H, T0 + 7 * H]);
+  const usedH = state.used / H;
+  assert.ok(usedH >= 7 && usedH <= 13, `used ${usedH}h`);
+});
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.message}`}`);
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} license checks passed`);
