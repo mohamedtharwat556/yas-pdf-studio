@@ -6,7 +6,7 @@ import { FIT_MODES, parsePageInput } from '../../engines/pdf';
 
 // What a reader shows in its title bar: pages, search, reading the text, the page number and the zoom.
 // Every button is an icon of the same size, so the bar reads the same in Arabic and English.
-function ViewerControls({ zoom, currentPage, numPages, onPage, thumbsOpen, onToggleThumbs, searchOpen, onToggleSearch, ocr, onRunOcr, busy }) {
+function ViewerControls({ zoom, currentPage, numPages, onPage, thumbsOpen, onToggleThumbs, searchOpen, onToggleSearch, ocr, onRunOcr, busy, onAddBlank }) {
   const { t, dir } = useApp();
   const [draft, setDraft] = useState(String(currentPage));
   useEffect(() => setDraft(String(currentPage)), [currentPage]);
@@ -34,6 +34,10 @@ function ViewerControls({ zoom, currentPage, numPages, onPage, thumbsOpen, onTog
         aria-label={t('xo.ocr')}
       >
         <Icon name="typography" size={24} />
+      </TapButton>
+
+      <TapButton className="xo-icon" disabled={busy || !onAddBlank} onTap={onAddBlank} title={t('xo.addPage')} aria-label={t('xo.addPage')}>
+        <Icon name="filePlus" size={24} />
       </TapButton>
 
       <span className="xo-vc__sep" />

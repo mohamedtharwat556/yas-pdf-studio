@@ -327,7 +327,7 @@ export default function WorkspaceScreen() {
     const result = exporter.result || {};
     // A printed sheet is its own confirmation — the platform's dialog is already on screen — and it has no
     // filename to report, so this action raises no notice at all.
-    if (result.kind === 'print') return null;
+    if (result.kind === 'print' || result.kind === 'share') return null;
     // A package has no language to report and no ink it could not paint: it carried the ink as data.
     if (result.kind === 'lesson') {
       return (
@@ -383,6 +383,7 @@ export default function WorkspaceScreen() {
         onExit={exit}
         onExport={openExportDialog}
         onPrint={exporter.runPrint}
+        onShare={exporter.runShare}
         canPrint={canPrint()}
         exportBusy={exporter.busy}
         recording={recording}

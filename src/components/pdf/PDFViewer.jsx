@@ -544,10 +544,17 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     anchorRef.current = scroll.anchorNow();
     zoom.setScale(zoom.scale * ratio);
   };
+  // Two fingers that slide sideways together turn the page like a book, and two fingers that tap and lift
+  // at once undo the last thing written. Both are read by the same listener as the pinch below.
+  const turnRef = useRef(null);
+  turnRef.current = (delta) => goToPage(Math.min(total, Math.max(1, currentPage + delta)));
+  const undoRef = useRef(null);
+  undoRef.current = () => ink?.undo?.();
   useEffect(() => {
     if (!scrollNode) return undefined;
     const touches = new Map();
     let pinch = null;
+    let tap = null;
     const stackNode = () => scrollNode.querySelector('.pdf__stack');
     const finish = (apply) => {
       const node = stackNode();
@@ -556,13 +563,28 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
         node.style.transformOrigin = '';
       }
       const ratio = pinch?.ratio || 1;
+      const swipe = pinch?.swipe || null;
       pinch = null;
       pinchState.active = false;
-      if (apply && Math.abs(ratio - 1) > 0.02) pinchZoomRef.current?.(ratio);
+      if (!apply) return;
+      if (swipe) {
+        const rtl = document.documentElement.dir === 'rtl';
+        // Like a book: in Arabic the next page comes from the left, in English from the right.
+        const next = rtl ? swipe.dx > 0 : swipe.dx < 0;
+        turnRef.current?.(next ? 1 : -1);
+        return;
+      }
+      if (Math.abs(ratio - 1) > 0.02) pinchZoomRef.current?.(ratio);
     };
     const down = (event) => {
       if (event.pointerType !== 'touch') return;
-      touches.set(event.pointerId, { x: event.clientX, y: event.clientY, t: event.timeStamp });
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY, t: event.timeStamp, x0: event.clientX, y0: event.clientY });
+      if (touches.size === 2) {
+        const [p, q] = [...touches.values()];
+        tap = Math.abs(p.t - q.t) < 200 ? { start: event.timeStamp } : null;
+      } else if (touches.size > 2) {
+        tap = null;
+      }
       // A third point is a whole hand, not two fingers: the zoom that started is dropped untouched.
       if (pinch && touches.size > 2) {
         finish(false);
@@ -579,6 +601,8 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
         ids: [...touches.keys()],
         start: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
         ratio: 1,
+        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        swipe: null,
       };
       pinchState.active = true;
       cancelInkGestures();
@@ -595,11 +619,23 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
       if (!known) return;
       known.x = event.clientX;
       known.y = event.clientY;
+      if (tap && Math.hypot(known.x - known.x0, known.y - known.y0) > 30) tap = null;
       if (!pinch) return;
       event.stopPropagation();
       const [a, b] = pinch.ids.map((id) => touches.get(id));
       if (!a || !b) return;
       const ratio = Math.hypot(a.x - b.x, a.y - b.y) / pinch.start;
+      // Both fingers travelling the same way with their spread unchanged is a swipe, not a zoom.
+      const dx = (a.x + b.x) / 2 - pinch.mid.x;
+      const dy = (a.y + b.y) / 2 - pinch.mid.y;
+      if (Math.abs(dx) > 110 && Math.abs(dx) > Math.abs(dy) * 1.6 && Math.abs(ratio - 1) < 0.18) {
+        pinch.swipe = { dx };
+        pinch.ratio = 1;
+        const node = stackNode();
+        if (node) node.style.transform = `translateX(${Math.max(-80, Math.min(80, dx / 3))}px)`;
+        return;
+      }
+      pinch.swipe = null;
       const limited = Math.max(0.25 / Math.max(0.05, zoom.scale), Math.min(5 / Math.max(0.05, zoom.scale), ratio));
       pinch.ratio = limited;
       const node = stackNode();
@@ -608,6 +644,15 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     const up = (event) => {
       if (!touches.has(event.pointerId)) return;
       touches.delete(event.pointerId);
+      if (touches.size === 0 && tap) {
+        const quick = event.type === 'pointerup' && event.timeStamp - tap.start < 350;
+        tap = null;
+        if (quick) {
+          if (pinch) finish(false);
+          setTimeout(() => undoRef.current?.(), 0);
+          return;
+        }
+      }
       if (pinch && pinch.ids.includes(event.pointerId)) {
         event.stopPropagation();
         finish(event.type === 'pointerup');
@@ -718,6 +763,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
               onToggleSearch={toggleSearch}
               ocr={ocrView}
               onRunOcr={runOcr}
+              onAddBlank={order.ready && !boardOpen ? addBlankPage : null}
               busy={known.length === 0 || !order.ready}
             />,
             chromeSlot

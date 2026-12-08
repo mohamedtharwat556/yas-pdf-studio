@@ -68,4 +68,21 @@ export async function saveBlob(blob, filename) {
   return true;
 }
 
-export default { exportFileName, saveBlob };
+// "Send to students": on the board the system share sheet opens (WhatsApp, Telegram, Drive, Bluetooth);
+// in a browser that can share files the same sheet opens; anywhere else the file is simply saved.
+export async function shareBlob(blob, filename) {
+  if (!blob) return false;
+  if (nativeShell()) return saveBlob(blob, filename);
+  try {
+    const file = new File([blob], filename, { type: blob.type || 'application/pdf' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      return true;
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') return true;
+  }
+  return saveBlob(blob, filename);
+}
+
+export default { exportFileName, saveBlob, shareBlob };

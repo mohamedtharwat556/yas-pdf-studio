@@ -31,6 +31,7 @@ function WorkspaceHeader({
   onExit,
   onExport,
   onPrint,
+  onShare,
   canPrint,
   exportBusy,
   recording,
@@ -100,6 +101,7 @@ function WorkspaceHeader({
         <Popover anchor={menu} onClose={close} width={290} className="xo-menu">
           <MenuItem icon="filePlus" label={t('nav.open')} onTap={run(() => fileRef.current?.click())} />
           <MenuItem icon="clock" label={t('xo.recent')} onTap={run(() => navigate('/'))} />
+          <MenuItem icon="share" label={t('xo.share')} disabled={!document || exportBusy} onTap={run(onShare)} />
           <MenuItem icon="download" label={t('ws.export')} disabled={!document || exportBusy} onTap={run(onExport)} />
           <MenuItem icon="printer" label={t('ws.print')} disabled={!document || !canPrint || exportBusy} onTap={run(onPrint)} />
           <div className="xo-menu__sep" />

@@ -3,7 +3,7 @@ import { isBoardPage } from '../engines/annotation/board.js';
 import { createLessonPackage } from '../engines/export/lessonPackage.js';
 import { loadAllAnnotationLayers } from '../services/db/annotations.js';
 import { readDocumentBlob } from '../services/db/documents.js';
-import { exportFileName, saveBlob } from '../services/files/download.js';
+import { exportFileName, saveBlob, shareBlob } from '../services/files/download.js';
 import { printBlob } from '../services/files/print.js';
 
 const IDLE = { status: 'idle', action: null, progress: null, result: null, error: null };
@@ -96,6 +96,31 @@ export default function usePdfExport({ documentId, documentName, blob, ink, lang
     [perform, documentName, suffix, language, includeInk]
   );
 
+  // The same flattened file as Export, handed to the share sheet so it reaches the class in one step.
+  const runShare = useCallback(
+    () =>
+      perform(
+        async ({ source, items }) => {
+          const { exportAnnotatedPdf } = await import('../engines/export/pdfExporter.js');
+          const out = await exportAnnotatedPdf({
+            source,
+            items: includeInk ? items : [],
+            documentName,
+            fallbackLanguage: language === 'ar' ? 'ar-EG' : 'en-US',
+            onProgress: (progress) => setState((current) => ({ ...current, progress })),
+            includeInk,
+          });
+          return {
+            blob: out.blob,
+            filename: exportFileName(documentName, suffix),
+            result: { kind: 'share', ...out.stats, language: out.language },
+          };
+        },
+        { deliver: shareBlob, action: 'share' }
+      ),
+    [perform, documentName, suffix, language, includeInk]
+  );
+
   // Printing is the export that never reaches the disk: the same flattened file is built and then handed to
   // the platform's own print dialog instead of the downloads folder. Sharing the builder is what keeps the
   // sheet on paper and the exported copy the same drawing, and it is why a printed page carries the ink.
@@ -149,8 +174,8 @@ export default function usePdfExport({ documentId, documentName, blob, ink, lang
   const dismiss = useCallback(() => setState(IDLE), []);
 
   return useMemo(
-    () => ({ ...state, run, runPrint, runLesson, dismiss, busy: state.status === 'busy' }),
-    [state, run, runPrint, runLesson, dismiss]
+    () => ({ ...state, run, runPrint, runShare, runLesson, dismiss, busy: state.status === 'busy' }),
+    [state, run, runPrint, runShare, runLesson, dismiss]
   );
 }
 
