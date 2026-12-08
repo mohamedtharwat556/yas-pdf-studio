@@ -4,6 +4,8 @@ import PDFViewer from '../../components/pdf/PDFViewer';
 import ExportDialog from '../../components/pdf/ExportDialog';
 import Notice from '../../components/ui/Notice';
 import Button from '../../components/ui/Button';
+import Icon from '../../components/ui/Icon';
+import { TapButton } from '../../components/ui/Popover';
 import ScientificPanel from './ScientificPanel';
 import ClassTools from './ClassTools';
 import WhiteboardSurface from './WhiteboardSurface';
@@ -346,10 +348,20 @@ export default function WorkspaceScreen() {
   }, [exporter.status, exporter.error, exporter.result, t]);
 
   const [chromeSlot, setChromeSlot] = useState(null);
+  // A lesson opens on a clean page: the bars are folded into one small button in the corner, and one
+  // tap brings them back. "Hide" at the end of the tool strip folds them again.
+  const [barsHidden, setBarsHidden] = useState(true);
   const enabled = Boolean(document && blob);
 
   return (
-    <div className="ws xo" ref={rootRef}>
+    <div className={barsHidden ? 'ws xo xo--hidden' : 'ws xo'} ref={rootRef}>
+      {barsHidden ? (
+        <TapButton className="xo-fab" onTap={() => setBarsHidden(false)} aria-label={t('xo.show')} title={t('xo.show')}>
+          <span className="xo-fab__dot" style={{ backgroundColor: draw.style.color }} />
+          <Icon name="pen" size={26} />
+          <span>{t('xo.show')}</span>
+        </TapButton>
+      ) : null}
       <WorkspaceHeader
         document={document}
         setSlot={setChromeSlot}
@@ -375,6 +387,7 @@ export default function WorkspaceScreen() {
         onToggleBoard={toggleBoard}
         calcOpen={calcOpen}
         onToggleCalc={toggleCalc}
+        onHide={() => setBarsHidden(true)}
       />
       {exportNotice || recordNotice || error ? (
         <div className="xo-notices">

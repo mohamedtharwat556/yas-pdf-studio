@@ -677,3 +677,98 @@
 .xo .calc {
   max-block-size: calc(100dvh - 160px);
 }
+
+/* ---------- folded bars: only one small button stays ---------- */
+.xo--hidden .xo-top,
+.xo--hidden .xo-bar {
+  display: none;
+}
+.xo-fab {
+  position: fixed;
+  top: 12px;
+  inset-inline-start: 12px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 28px;
+  background: #0f4c81;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(16, 32, 48, 0.3);
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: 0.92;
+}
+.xo-fab:active {
+  transform: scale(0.97);
+}
+.xo-fab__dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+.xo--hidden .calc,
+.xo--hidden .ct {
+  top: 80px;
+}
+
+/* ---------- tool panels ---------- */
+.xo-tool__dot {
+  position: absolute;
+  bottom: -3px;
+  inset-inline-end: -6px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+.xo-pop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 1.1rem;
+}
+.xo-pop__done {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: #0f4c81;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.xo-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e3e8ef;
+}
+.xo-pop__sub {
+  font-size: 0.8rem;
+  color: #6f8090;
+}
+.xo-pop__note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #e5f3ea;
+  color: #14683f;
+  font-weight: 600;
+}
+.xo-chip--wide {
+  justify-content: center;
+  width: 100%;
+}
