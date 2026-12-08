@@ -363,6 +363,15 @@ export default function WorkspaceScreen() {
             <span>{t('xo.show')}</span>
           </TapButton>
           <TapButton
+            className={`xo-fab xo-fab--round${draw.manualBack ? ' is-on' : ''}`}
+            onTap={draw.toggleManualBack}
+            aria-label={t('xo.swap')}
+            title={t('xo.swap')}
+            aria-pressed={draw.manualBack}
+          >
+            <span className="xo-swap" style={{ backgroundColor: draw.style.altColor }} />
+          </TapButton>
+          <TapButton
             className="xo-fab xo-fab--round"
             disabled={!document || !ink.canUndo}
             onTap={ink.undo}

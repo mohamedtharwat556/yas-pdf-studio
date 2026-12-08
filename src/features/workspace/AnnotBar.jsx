@@ -2,7 +2,9 @@ import { memo, useCallback, useState } from 'react';
 import Icon from '../../components/ui/Icon';
 import Popover, { TapButton } from '../../components/ui/Popover';
 import { useApp } from '../../app/providers/SettingsProvider';
-import { ERASER_SIZE_KEYS, ERASER_SIZES, PALM_ERASE_LEVEL_KEYS, PEN_BACK_ACTIONS } from '../../services/db/settings';
+import { ERASER_SIZE_KEYS, ERASER_SIZES, FINGER_MODES, PALM_ERASE_LEVEL_KEYS, PEN_BACK_ACTIONS, PEN_TIP_DETECTS } from '../../services/db/settings';
+import PenCalibration from '../settings/PenCalibration';
+import TouchTester from '../settings/TouchTester';
 import { POLYGON_MAX_SIDES, POLYGON_MIN_SIDES } from '../../engines/geometry/shapes.js';
 
 // One row of tools. Pressing a tool picks it AND opens everything that belongs to it right under it:
@@ -77,7 +79,11 @@ function Choice({ options, value, onPick }) {
 function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleCalc, onHide, onClearPage }) {
   const { t, settings, update } = useApp();
   const [menu, setMenu] = useState(null);
-  const close = useCallback(() => setMenu(null), []);
+  const [testing, setTesting] = useState(false);
+  const close = useCallback(() => {
+    setMenu(null);
+    setTesting(false);
+  }, []);
   const { tool, style, palette, widths } = draw;
 
   // Every press on a tool picks it and opens its panel; pressing the same tool while its panel is open
@@ -152,6 +158,35 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
         <span className="xo-dot" style={{ backgroundColor: style.altColor, inlineSize: 16, blockSize: 16 }} />
         {draw.manualBack ? t('xo.backNowOn') : t('xo.backNowOff')}
       </TapButton>
+      <span className="xo-pop__sub">{t('settings.penTip')}</span>
+      <Choice
+        options={PEN_TIP_DETECTS.map((key) => ({ value: key, label: t(`pentip.${key}`) }))}
+        value={settings.penTipDetect === 'size' ? 'size' : 'button'}
+        onPick={(value) => update('penTipDetect', value)}
+      />
+      {settings.penTipDetect === 'size' ? (
+        <PenCalibration t={t} current={Number(settings.penTipSize) || 0} onSave={(size) => update('penTipSize', size)} />
+      ) : null}
+    </Section>
+  );
+  const fingerBlock = (
+    <Section title={t('settings.finger')}>
+      <Choice
+        options={FINGER_MODES.filter((key) => settings.penTipDetect !== 'size' || key === 'write').map((key) => ({ value: key, label: t(`finger.${key}`) }))}
+        value={settings.penTipDetect === 'size' ? 'write' : settings.fingerMode === 'pan' ? 'pan' : 'write'}
+        onPick={(value) => update('fingerMode', value)}
+      />
+    </Section>
+  );
+  const testBlock = (
+    <Section title={t('touchtest.title')}>
+      {testing ? (
+        <TouchTester t={t} settings={settings} />
+      ) : (
+        <TapButton className="xo-chip xo-chip--wide" onTap={() => setTesting(true)}>
+          <Icon name="touch" size={18} /> {t('xo.tryBoard')}
+        </TapButton>
+      )}
     </Section>
   );
   const gridMenu = (list) => (
@@ -178,6 +213,7 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
         {colorBlock}
         {widthBlock}
         {backBlock}
+        {fingerBlock}
         {palmBlock}
         <TapButton className={`xo-chip xo-chip--wide${draw.shapeAssist ? ' is-on' : ''}`} onTap={draw.toggleShapeAssist}>
           {draw.shapeAssist ? <Icon name="check" size={18} /> : null}
@@ -210,6 +246,7 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
           </TapButton>
         ) : null}
         {palmBlock}
+        {testBlock}
       </>
     );
   } else if (menu?.name === 'text') {
@@ -281,7 +318,7 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
         <Tool icon="chevronUp" label={t('xo.hide')} onTap={() => { close(); onHide(); }} />
       </div>
       {panel ? (
-        <Popover anchor={menu.anchor} onClose={close} width={360}>
+        <Popover anchor={menu.anchor} onClose={close} width={420}>
           {panel}
         </Popover>
       ) : null}

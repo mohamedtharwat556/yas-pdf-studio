@@ -813,3 +813,45 @@
   position: absolute;
   inset: 0;
 }
+.xo-swap {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+}
+.xo-fab.is-on {
+  background: #22a35a;
+}
+.xo-pop .touchtest__pad {
+  min-height: 150px;
+}
+
+/* Bigger on a classroom board: the strip is read from a step away. */
+@media (min-width: 1400px) {
+  .xo-tool {
+    min-width: 84px;
+    min-height: 76px;
+  }
+  .xo-tool__icon svg {
+    width: 32px;
+    height: 32px;
+  }
+  .xo-tool__label {
+    font-size: 0.95rem;
+  }
+  .xo-icon {
+    min-width: 56px;
+    min-height: 56px;
+  }
+  .xo-icon svg {
+    width: 30px;
+    height: 30px;
+  }
+  .xo-top {
+    min-height: 68px;
+  }
+}
+.xh__img {
+  object-fit: contain;
+  object-position: center;
+}

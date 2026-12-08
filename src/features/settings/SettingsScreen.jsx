@@ -15,9 +15,7 @@ import { deviceSummary, readDeviceProfile } from '../../services/device/devicePr
 import { STATUS } from '../../services/diagnostics/status';
 import { statusLabel } from '../../utils/statusLabel';
 import { ENGINES } from '../../engines';
-import { DEFAULT_SETTINGS, ERASER_SIZE_KEYS, FINGER_MODES, PALM_ERASE_LEVEL_KEYS, PEN_BACK_ACTIONS, PEN_TIP_DETECTS } from '../../services/db/settings';
-import PenCalibration from './PenCalibration';
-import TouchTester from './TouchTester';
+import { DEFAULT_SETTINGS } from '../../services/db/settings';
 import BackupSection from './BackupSection';
 import { resetGuide } from '../home/FirstRunGuide';
 import { useNavigate } from 'react-router-dom';
@@ -164,93 +162,6 @@ function SettingsScreen() {
           hint={t('settings.contrastHint')}
         />
 
-      </section>
-
-      {/* The pen and the palm are two different things on a board, so they are set in two places: the
-          back of the pen writes or erases on purpose, the palm wipes as the hand rests. */}
-      <section className="card" id="pen">
-        <div className="card__title">
-          <span className="card__icon">
-            <Icon name="pen" size={22} />
-          </span>
-          <h2>{t('settings.penCard')}</h2>
-        </div>
-
-        <SettingBlock title={t('settings.penBack')} hint={t('settings.penBackHint')}>
-          <Segmented
-            ariaLabel={t('settings.penBack')}
-            value={settings.penBackAction}
-            onChange={(value) => update('penBackAction', value)}
-            options={PEN_BACK_ACTIONS.map((value) => ({ value, label: t(`penback.${value}`) }))}
-          />
-        </SettingBlock>
-
-        <SettingBlock title={t('settings.penTip')} hint={t('settings.penTipHint')}>
-          <Segmented
-            ariaLabel={t('settings.penTip')}
-            value={settings.penTipDetect === 'size' ? 'size' : 'button'}
-            onChange={(value) => update('penTipDetect', value)}
-            options={PEN_TIP_DETECTS.map((value) => ({ value, label: t(`pentip.${value}`) }))}
-          />
-          {settings.penTipDetect === 'size' ? (
-            <PenCalibration
-              t={t}
-              current={Number(settings.penTipSize) || 0}
-              onSave={(size) => update('penTipSize', size)}
-            />
-          ) : null}
-        </SettingBlock>
-        <SettingBlock
-          title={t('settings.finger')}
-          hint={settings.penTipDetect === 'size' ? t('settings.fingerLocked') : t('settings.fingerHint')}
-        >
-          <Segmented
-            ariaLabel={t('settings.finger')}
-            value={settings.penTipDetect === 'size' ? 'write' : settings.fingerMode === 'pan' ? 'pan' : 'write'}
-            onChange={(value) => update('fingerMode', value)}
-            options={FINGER_MODES.map((value) => ({ value, label: t(`finger.${value}`), disabled: settings.penTipDetect === 'size' && value === 'pan' }))}
-          />
-        </SettingBlock>
-
-        <Switch
-          checked={settings.shapeAssist === true}
-          onChange={(value) => update('shapeAssist', value)}
-          label={t('settings.shapeAssist')}
-          hint={t('settings.shapeAssistHint')}
-        />
-        <Notice tone="info">{t('settings.penManualHint')}</Notice>
-      </section>
-
-      <section className="card" id="eraser">
-        <div className="card__title">
-          <span className="card__icon">
-            <Icon name="eraser" size={22} />
-          </span>
-          <h2>{t('settings.eraserCard')}</h2>
-        </div>
-
-        <SettingBlock title={t('ws.eraser.size')} hint={t('settings.eraserHint')}>
-          <Segmented
-            ariaLabel={t('ws.eraser.size')}
-            value={settings.eraserSize || 'medium'}
-            onChange={(value) => update('eraserSize', value)}
-            options={ERASER_SIZE_KEYS.map((value) => ({ value, label: t(`ws.eraser.${value}`) }))}
-          />
-        </SettingBlock>
-
-        {/* Palm erase is always on; only how big a hand has to be is left to the teacher. */}
-        <SettingBlock title={t('settings.palmSensitivity')} hint={t('settings.palmSensitivityHint')}>
-          <Segmented
-            ariaLabel={t('settings.palmSensitivity')}
-            value={settings.palmSensitivity}
-            onChange={(value) => update('palmSensitivity', value)}
-            options={PALM_ERASE_LEVEL_KEYS.map((value) => ({ value, label: t(`palm.${value}`) }))}
-          />
-        </SettingBlock>
-
-        <SettingBlock title={t('touchtest.title')} hint={t('touchtest.hint')}>
-          <TouchTester t={t} settings={settings} />
-        </SettingBlock>
       </section>
 
       <BackupSection t={t} onRestored={() => library.refresh?.()} />
