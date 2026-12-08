@@ -356,11 +356,22 @@ export default function WorkspaceScreen() {
   return (
     <div className={barsHidden ? 'ws xo xo--hidden' : 'ws xo'} ref={rootRef}>
       {barsHidden ? (
-        <TapButton className="xo-fab" onTap={() => setBarsHidden(false)} aria-label={t('xo.show')} title={t('xo.show')}>
-          <span className="xo-fab__dot" style={{ backgroundColor: draw.style.color }} />
-          <Icon name="pen" size={26} />
-          <span>{t('xo.show')}</span>
-        </TapButton>
+        <div className="xo-fabs">
+          <TapButton className="xo-fab" onTap={() => setBarsHidden(false)} aria-label={t('xo.show')} title={t('xo.show')}>
+            <span className="xo-fab__dot" style={{ backgroundColor: draw.style.color }} />
+            <Icon name="pen" size={26} />
+            <span>{t('xo.show')}</span>
+          </TapButton>
+          <TapButton
+            className="xo-fab xo-fab--round"
+            disabled={!document || !ink.canUndo}
+            onTap={ink.undo}
+            aria-label={t('ws.tool.undo')}
+            title={t('ws.tool.undo')}
+          >
+            <Icon name="undo" size={26} />
+          </TapButton>
+        </div>
       ) : null}
       <WorkspaceHeader
         document={document}
@@ -388,6 +399,7 @@ export default function WorkspaceScreen() {
         calcOpen={calcOpen}
         onToggleCalc={toggleCalc}
         onHide={() => setBarsHidden(true)}
+        onClearPage={!boardOpen && viewport ? () => ink.clearPage(viewport.pageNumber) : null}
       />
       {exportNotice || recordNotice || error ? (
         <div className="xo-notices">

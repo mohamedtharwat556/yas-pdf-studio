@@ -74,7 +74,7 @@ function Choice({ options, value, onPick }) {
   );
 }
 
-function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleCalc, onHide }) {
+function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleCalc, onHide, onClearPage }) {
   const { t, settings, update } = useApp();
   const [menu, setMenu] = useState(null);
   const close = useCallback(() => setMenu(null), []);
@@ -198,6 +198,17 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
       <>
         {head(t('ws.tool.eraser'))}
         {eraserSizes}
+        {onClearPage ? (
+          <TapButton
+            className="xo-chip xo-chip--wide xo-chip--danger"
+            onTap={() => {
+              onClearPage();
+              close();
+            }}
+          >
+            <Icon name="trash" size={18} /> {t('xo.clearPage')}
+          </TapButton>
+        ) : null}
         {palmBlock}
       </>
     );

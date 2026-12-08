@@ -9,6 +9,26 @@ import { createBlankBoard } from '../../services/files/pdfFiles';
 import { ANY_ACCEPT, openPickedFile } from '../../services/files/openAny';
 import { deleteDocument, listDocuments } from '../../services/db/documents';
 import { formatDateTime } from '../../utils/format';
+import { cachedThumb, forgetThumb, loadThumb } from '../../services/files/docThumbs';
+
+function Thumb({ id }) {
+  const [url, setUrl] = useState(() => cachedThumb(id));
+  useEffect(() => {
+    if (url) return undefined;
+    let alive = true;
+    loadThumb(id).then((made) => {
+      if (alive && made) setUrl(made);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [id, url]);
+  return (
+    <span className="xh__thumb">
+      {url ? <img src={url} alt="" className="xh__img" /> : <span className="xh__pdf">PDF</span>}
+    </span>
+  );
+}
 
 // The home screen of a PDF reader: two big actions on top (open a file, a blank board) and the files
 // opened before as cards underneath, newest first. One tap on a card opens it.
@@ -63,6 +83,7 @@ function WelcomeScreen() {
   const remove = async (id) => {
     setConfirm(null);
     await deleteDocument(id).catch(() => null);
+    forgetThumb(id);
     load();
   };
 
@@ -104,9 +125,7 @@ function WelcomeScreen() {
         {(docs || []).map((doc) => (
           <div className="xh__card" key={doc.id}>
             <TapButton className="xh__open" onTap={() => navigate(`/workspace/${doc.id}`)}>
-              <span className="xh__thumb">
-                <span className="xh__pdf">PDF</span>
-              </span>
+              <Thumb id={doc.id} />
               <span className="xh__name">{doc.name || t('doc.untitled')}</span>
               <span className="xh__meta">
                 {doc.numPages ? `${tn(doc.numPages)} ${t('ws.page.label')} · ` : ''}
