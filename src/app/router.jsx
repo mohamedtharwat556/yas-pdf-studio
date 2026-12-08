@@ -4,7 +4,6 @@ import AppShell from '../components/layout/AppShell';
 
 const WelcomeScreen = lazy(() => import('../features/home/WelcomeScreen'));
 const OpenPdfScreen = lazy(() => import('../features/pdf-open/OpenPdfScreen'));
-const RecentDocumentsScreen = lazy(() => import('../features/recent/RecentDocumentsScreen'));
 const SettingsScreen = lazy(() => import('../features/settings/SettingsScreen'));
 const DiagnosticsScreen = lazy(() => import('../features/diagnostics/DiagnosticsScreen'));
 const WorkspaceScreen = lazy(() => import('../features/workspace/WorkspaceScreen'));
@@ -25,7 +24,7 @@ export default function AppRoutes() {
       <Route path="/" element={<AppShell />}>
         <Route index element={<WelcomeScreen />} />
         <Route path="open" element={<OpenPdfScreen />} />
-        <Route path="recent" element={<RecentDocumentsScreen />} />
+        <Route path="recent" element={<Navigate to="/" replace />} />
         <Route path="settings" element={<SettingsScreen />} />
         <Route path="diagnostics" element={<DiagnosticsScreen />} />
       </Route>

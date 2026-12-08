@@ -4,13 +4,11 @@ import PDFViewer from '../../components/pdf/PDFViewer';
 import ExportDialog from '../../components/pdf/ExportDialog';
 import Notice from '../../components/ui/Notice';
 import Button from '../../components/ui/Button';
-import Icon from '../../components/ui/Icon';
-import ToolsSidebar from './ToolsSidebar';
-import QuickPalette from './QuickPalette';
 import ScientificPanel from './ScientificPanel';
 import ClassTools from './ClassTools';
 import WhiteboardSurface from './WhiteboardSurface';
-import WorkspaceToolbar from './WorkspaceToolbar';
+import WorkspaceHeader from './WorkspaceHeader';
+import AnnotBar from './AnnotBar';
 import useAnnotations from '../../hooks/useAnnotations';
 import useDrawingTool from '../../hooks/useDrawingTool';
 import useFullscreen from '../../hooks/useFullscreen';
@@ -44,11 +42,6 @@ export default function WorkspaceScreen() {
   const [recordNotice, setRecordNotice] = useState(null);
   const [, setRecordTick] = useState(0);
   const boardOpenRef = useRef(false);
-  // Focus mode is a view of the workspace, not a mode of the document, so it lives here and nothing below
-  // it is unmounted when it is switched on: the page, the zoom, the ink and the board all stay exactly
-  // where they were, and the tools are simply taken off the screen until the side handle calls them back.
-  const [focusMode, setFocusMode] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const draw = useDrawingTool();
   const ink = useAnnotations({ documentId: docId });
 
@@ -110,7 +103,6 @@ export default function WorkspaceScreen() {
     };
   }, [docId]);
 
-  const openFile = useCallback(() => navigate('/open'), [navigate]);
   const exit = useCallback(() => {
     if (fullscreen.active) fullscreen.exit();
     navigate('/');
@@ -163,34 +155,6 @@ export default function WorkspaceScreen() {
     },
     []
   );
-
-  // Leaving focus mode also puts the drawer away, so coming back to the toolbar always starts from the full
-  // view rather than from a panel the teacher had forgotten was open.
-  const toggleFocus = useCallback(() => {
-    setFocusMode((on) => {
-      if (on) setToolsOpen(false);
-      return !on;
-    });
-  }, []);
-  const closeTools = useCallback(() => setToolsOpen(false), []);
-
-  // Escape closes the drawer without leaving focus mode: the page is what the teacher wants to see, and the
-  // tools are one handle away again.
-  useEffect(() => {
-    if (!toolsOpen) return undefined;
-    const onKey = (event) => {
-      if (event.key === 'Escape') setToolsOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [toolsOpen]);
-
-  // In focus mode the drawer is a stepping stone, not a place to stay: the moment a different tool is picked
-  // it slides away again so the page is clear for the lesson. Changing the colour or the width is a tweak to
-  // the tool already in hand and leaves the drawer open, which is why this watches the tool and not the rail.
-  useEffect(() => {
-    setToolsOpen((open) => (open && focusMode ? false : open));
-  }, [draw.tool, focusMode]);
 
   // The board is a second surface, so it is opened and closed here and nowhere else. Nothing is unmounted
   // on the way in or out: the viewer holds the page, the zoom and the offset, and the board is simply laid
@@ -381,75 +345,59 @@ export default function WorkspaceScreen() {
     );
   }, [exporter.status, exporter.error, exporter.result, t]);
 
-  // The toolbar is written once and placed either at the top of the screen or inside the side drawer that
-  // focus mode opens. It is the same element either way, so every action keeps its handler and the drawer
-  // can never drift out of step with the bar it replaced.
-  const toolbar = (
-    <WorkspaceToolbar
-      document={document}
-      info={info}
-      fullscreen={fullscreen}
-      exportState={exporter}
-      canPrint={canPrint()}
-      calcOpen={calcOpen}
-      classOpen={classOpen}
-      recording={recording}
-      canRecord={recordingSupported()}
-      focusMode={focusMode}
-      canUndo={Boolean(document) && ink.canUndo}
-      canRedo={Boolean(document) && ink.canRedo}
-      onUndo={ink.undo}
-      onRedo={ink.redo}
-      onToggleCalc={toggleCalc}
-      onToggleClass={toggleClass}
-      onToggleRecording={toggleRecording}
-      onToggleFocus={toggleFocus}
-      onExport={openExportDialog}
-      onPrint={exporter.runPrint}
-      onOpenFile={openFile}
-      onExit={exit}
-    />
-  );
+  const [chromeSlot, setChromeSlot] = useState(null);
+  const enabled = Boolean(document && blob);
 
   return (
-    <div className={focusMode ? 'ws ws--focus' : 'ws'} ref={rootRef}>
-      {focusMode ? null : toolbar}
-      {!focusMode && exportNotice ? (
-        <div className="ws__export" style={{ padding: '0 var(--space-4) var(--space-3)' }}>
-          <div className="stack" style={{ gap: 'var(--space-2)' }}>
-            {exportNotice}
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+    <div className="ws xo" ref={rootRef}>
+      <WorkspaceHeader
+        document={document}
+        setSlot={setChromeSlot}
+        canUndo={Boolean(document) && ink.canUndo}
+        canRedo={Boolean(document) && ink.canRedo}
+        onUndo={ink.undo}
+        onRedo={ink.redo}
+        onExit={exit}
+        onExport={openExportDialog}
+        onPrint={exporter.runPrint}
+        canPrint={canPrint()}
+        exportBusy={exporter.busy}
+        recording={recording}
+        canRecord={recordingSupported()}
+        onToggleRecording={toggleRecording}
+        onToggleClass={toggleClass}
+        fullscreen={fullscreen}
+      />
+      <AnnotBar
+        draw={draw}
+        enabled={enabled}
+        boardOpen={boardOpen}
+        onToggleBoard={toggleBoard}
+        calcOpen={calcOpen}
+        onToggleCalc={toggleCalc}
+      />
+      {exportNotice || recordNotice || error ? (
+        <div className="xo-notices">
+          {exportNotice ? (
+            <div className="xo-notice">
+              {exportNotice}
               <Button variant="ghost" icon="close" onClick={exporter.dismiss} aria-label={t('common.close')} />
             </div>
-          </div>
-        </div>
-      ) : null}
-      {recordNotice ? (
-        <div style={{ padding: '0 var(--space-4) var(--space-3)' }}>
-          <Notice tone={recordNotice === 'saved' ? 'info' : recordNotice === 'noVoice' ? 'warn' : 'error'}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', justifyContent: 'space-between' }}>
-              {t(`record.notice.${recordNotice}`)}
+          ) : null}
+          {recordNotice ? (
+            <div className="xo-notice">
+              <Notice tone={recordNotice === 'saved' ? 'info' : recordNotice === 'noVoice' ? 'warn' : 'error'}>{t(`record.notice.${recordNotice}`)}</Notice>
               <Button variant="ghost" icon="close" onClick={() => setRecordNotice(null)} aria-label={t('common.close')} />
-            </span>
-          </Notice>
+            </div>
+          ) : null}
+          {error ? (
+            <Notice tone="error" title={t(error.key)}>
+              {error.body || null}
+            </Notice>
+          ) : null}
         </div>
       ) : null}
-      {error ? (
-        <div style={{ padding: 'var(--space-4)' }}>
-          <Notice tone="error" title={t(error.key)}>
-            {error.body || null}
-          </Notice>
-        </div>
-      ) : null}
-      <div className={calcOpen ? 'ws__body ws__body--calc' : 'ws__body'}>
-        {focusMode ? null : (
-          <ToolsSidebar
-            draw={draw}
-            enabled={Boolean(document && blob)}
-            boardOpen={boardOpen}
-            onToggleBoard={toggleBoard}
-          />
-        )}
+      <div className="xo-body">
         <ClassTools open={classOpen} onClose={() => setClassOpen(false)} />
         <ScientificPanel
           open={calcOpen}
@@ -460,7 +408,7 @@ export default function WorkspaceScreen() {
           onInsert={insertLine}
           onInsertPlot={insertPlot}
         />
-        <div className="ws__canvas-area">
+        <div className="ws__canvas-area xo-canvas">
           {loading ? (
             <div className="pdf__empty">
               <span className="card__meta">{t('common.running')}</span>
@@ -478,63 +426,12 @@ export default function WorkspaceScreen() {
               draw={draw}
               ink={ink}
               onPagesReady={setRenderedPages}
+              chromeSlot={chromeSlot}
             />
           )}
           {boardOpen && !loading ? <WhiteboardSurface ink={ink} draw={draw} onExit={toggleBoard} /> : null}
-          {document ? (
-            <>
-              <QuickPalette draw={draw} />
-              <button
-                type="button"
-                className="ws__fab"
-                onClick={toggleCalc}
-                aria-label={t('calc.title')}
-                aria-pressed={calcOpen}
-                title={t('calc.tip')}
-              >
-                <Icon name="calculator" size={22} />
-              </button>
-            </>
-          ) : null}
         </div>
       </div>
-      {/* In focus mode the page has the whole screen and one handle is left at its edge. Pressing it slides
-          the drawer back in carrying the rail and the bar it took away; a press on the page behind the
-          drawer, or Escape, puts them away again. */}
-      {focusMode ? (
-        <>
-          {toolsOpen ? <div className="ws__tools-scrim" onClick={closeTools} aria-hidden="true" /> : null}
-          <button
-            type="button"
-            className="ws__tools-handle"
-            onClick={() => setToolsOpen((open) => !open)}
-            aria-expanded={toolsOpen}
-            aria-label={t('ws.tools.label')}
-            title={t('ws.tools.label')}
-          >
-            <Icon name="panelLeft" size={20} />
-          </button>
-          {toolsOpen ? (
-            <aside className="ws__tools-drawer" aria-label={t('ws.tools.label')}>
-              <div className="ws__tools-drawer-head">
-                <span className="ws__sidebar-label">{t('ws.tools.label')}</span>
-                <Button variant="ghost" icon="close" onClick={closeTools} aria-label={t('common.close')} />
-              </div>
-              {/* The drawing tools come first: they are what the teacher opened the drawer for, and the
-                  file actions below them are a scroll away. */}
-              <div className="ws__tools-drawer-scroll">
-                <ToolsSidebar
-                  draw={draw}
-                  enabled={Boolean(document && blob)}
-                  boardOpen={boardOpen}
-                  onToggleBoard={toggleBoard}
-                />
-                {toolbar}
-              </div>
-            </aside>
-          ) : null}
-        </>
-      ) : null}
       <ExportDialog
         open={exportDialogOpen}
         onClose={closeExportDialog}

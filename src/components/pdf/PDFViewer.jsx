@@ -6,6 +6,9 @@ import AnnotationLayer from '../annotation/AnnotationLayer';
 import PageThumbnails from './PageThumbnails';
 import PdfPageCanvas from './PdfPageCanvas';
 import PDFToolbar from './PDFToolbar';
+import PDFSearch from './PDFSearch';
+import ViewerControls from './ViewerControls';
+import { createPortal } from 'react-dom';
 import useElementSize from '../../hooks/useElementSize';
 import usePdfDocument, { DOC_STATUS } from '../../hooks/usePdfDocument';
 import usePdfKeyboard from '../../hooks/usePdfKeyboard';
@@ -32,7 +35,7 @@ import {
 import { useApp } from '../../app/providers/SettingsProvider';
 import { loadReadingPosition, saveReadingPosition } from '../../services/db/positions';
 
-export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewport, onFullscreenToggle, onCalculatorToggle, boardOpen, ink, draw, onPagesReady }) {
+export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewport, onFullscreenToggle, onCalculatorToggle, boardOpen, ink, draw, onPagesReady, chromeSlot }) {
   const { t, tn, dir } = useApp();
   // The scroll container only exists once a document is ready, so it is held in state and handed to
   // the hooks as the live element rather than as a ref.
@@ -414,7 +417,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
   const toggleSearch = useCallback(() => {
     setSearchOpen((open) => {
       const next = !open;
-      if (next) requestAnimationFrame(() => searchInputRef.current?.focus());
+      if (next) setTimeout(() => searchInputRef.current?.focus(), 80);
       return next;
     });
   }, []);
@@ -701,8 +704,40 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
         : `${tn(known.length)} / ${tn(numPages || 0)}`;
 
   return (
-    <div className="pdf__viewer" data-file={fileName || undefined}>
-      <PDFToolbar
+    <div className={`pdf__viewer${chromeSlot ? ' pdf__viewer--xo' : ''}`} data-file={fileName || undefined}>
+      {chromeSlot
+        ? createPortal(
+            <ViewerControls
+              zoom={{ percent: zoom.percent, fitMode: zoom.fitMode, zoomIn, zoomOut, fitWidth, fitPage }}
+              currentPage={currentPage}
+              numPages={total}
+              onPage={goToPage}
+              thumbsOpen={thumbsOpen}
+              onToggleThumbs={toggleThumbs}
+              searchOpen={searchOpen}
+              onToggleSearch={toggleSearch}
+              ocr={ocrView}
+              onRunOcr={runOcr}
+              busy={known.length === 0 || !order.ready}
+            />,
+            chromeSlot
+          )
+        : null}
+      {chromeSlot && (searchOpen || (ocrView.message && (ocrView.running || ocrView.tone || ocrNothing))) ? (
+        <div className="xo-sub">
+          {searchOpen ? <PDFSearch ref={searchInputRef} search={search} onClose={toggleSearch} /> : null}
+          {ocrView.message && (ocrView.running || ocrView.tone || ocrNothing) ? (
+            <p className={`xo-sub__msg${ocrView.tone === 'warn' ? ' is-warn' : ''}`} aria-live="polite">
+              {ocrView.message}
+              {ocrView.running ? ` ${tn(ocrView.progress.done)} / ${tn(ocrView.progress.total)}` : ''}
+              {ocrView.running ? (
+                <Button variant="ghost" icon="close" onClick={cancelOcr} aria-label={t('pdf.ocr.cancel')} />
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {chromeSlot ? null : <PDFToolbar
         zoom={{ scale: zoom.scale, percent: zoom.percent, fitMode: zoom.fitMode, zoomIn, zoomOut, fitWidth, fitPage, actualSize }}
         search={search}
         searchInputRef={searchInputRef}
@@ -720,7 +755,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
         onPage={goToPage}
         status={{ version, loadMs: reader.loadMs, measureLabel, paintMs: paint.ms, capped: paint.capped }}
         busy={known.length === 0 || !order.ready}
-      />
+      />}
 
       <div className="pdf__stage">
         {thumbsOpen ? (
@@ -828,7 +863,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
         </div>
       ) : null}
 
-      {!chromeVisible ? (
+      {!chromeVisible && !chromeSlot ? (
         <Button
           className="pdf__reveal"
           variant="outline"

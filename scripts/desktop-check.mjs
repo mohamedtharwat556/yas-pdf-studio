@@ -216,11 +216,11 @@ async function main() {
       library
     );
 
-    const rendered = await sync(`({ title: document.title, mounted: document.querySelectorAll('.screen, .app-shell, .pdf__stage').length })`);
+    const rendered = await sync(`({ title: document.title, mounted: document.querySelectorAll('.screen, .xs, .xo, .pdf__stage').length })`);
     check('the studio is on the screen, not a blank document', rendered.mounted > 0, rendered);
 
     // ---- 3. a document, all the way to the painted page ---------------------------------------------------
-    await clickLink('/open');
+    // The home screen carries the file picker itself now.
     await waitFor(`document.querySelector('#pdf-file-input')`, { label: 'the file picker' });
     const doc = await session.send('DOM.getDocument', { depth: -1 });
     const node = await session.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#pdf-file-input' });

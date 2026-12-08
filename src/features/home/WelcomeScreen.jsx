@@ -1,89 +1,172 @@
-import { memo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import Button from '../../components/ui/Button';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Icon from '../../components/ui/Icon';
+import Notice from '../../components/ui/Notice';
+import Popover, { TapButton } from '../../components/ui/Popover';
 import { useApp } from '../../app/providers/SettingsProvider';
-import useResumeTarget from '../../hooks/useResumeTarget';
 import FirstRunGuide, { guideSeen } from './FirstRunGuide';
 import { createBlankBoard } from '../../services/files/pdfFiles';
+import { ANY_ACCEPT, openPickedFile } from '../../services/files/openAny';
+import { deleteDocument, listDocuments } from '../../services/db/documents';
+import { formatDateTime } from '../../utils/format';
 
-const TILES = [
-  { to: '/open', icon: 'filePlus', titleKey: 'home.tile.open.title', descKey: 'home.tile.open.desc' },
-  { to: '/recent', icon: 'clock', titleKey: 'home.tile.recent.title', descKey: 'home.tile.recent.desc' },
-  { to: '/workspace', icon: 'pen', titleKey: 'home.tile.workspace.title', descKey: 'home.tile.workspace.desc' },
-  { to: '/settings', icon: 'settings', titleKey: 'home.tile.settings.title', descKey: 'home.tile.settings.desc' },
-];
-
+// The home screen of a PDF reader: two big actions on top (open a file, a blank board) and the files
+// opened before as cards underneath, newest first. One tap on a card opens it.
 function WelcomeScreen() {
-  const { t, tn } = useApp();
-  const resume = useResumeTarget();
+  const { t, tn, locale } = useApp();
   const navigate = useNavigate();
-  const [making, setMaking] = useState(false);
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [docs, setDocs] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [confirm, setConfirm] = useState(null);
   const [showGuide, setShowGuide] = useState(() => !guideSeen());
 
-  const openBlankBoard = async () => {
-    setMaking(true);
+  const load = useCallback(() => {
+    listDocuments()
+      .then((list) =>
+        setDocs(
+          [...list].sort((a, b) => (b.lastOpenedAt || b.addedAt || 0) - (a.lastOpenedAt || a.addedAt || 0))
+        )
+      )
+      .catch(() => setDocs([]));
+  }, []);
+  useEffect(load, [load]);
+
+  const pick = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await openPickedFile(file);
+      navigate(`/workspace/${id}`);
+    } catch (reason) {
+      const kind = String(reason?.kind || 'storage');
+      setError(kind.startsWith('lesson:') ? t(`open.lesson.error.${kind.slice(7)}`) : t(`open.error.${kind}`));
+      setBusy(false);
+    } finally {
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const blank = async () => {
+    setBusy(true);
     try {
       const record = await createBlankBoard(t('home.board.name'));
       navigate(`/workspace/${record.id}`);
     } catch {
-      setMaking(false);
+      setBusy(false);
     }
   };
 
-  return (
-    <div className="screen">
-      {showGuide ? <FirstRunGuide t={t} onDone={() => setShowGuide(false)} /> : null}
-      <section className="home-hero">
-        <h1 className="text-balance">{t('home.title')}</h1>
-        <p className="text-balance">{t('home.body')}</p>
-        <div className="home-hero__actions">
-          <Button to="/open" variant="primary" size="wide" icon="filePlus">
-            {t('home.cta.open')}
-          </Button>
-          <Button to="/recent" variant="outline" size="wide" icon="clock">
-            {t('home.cta.recent')}
-          </Button>
-          <Button variant="outline" size="wide" icon="board" onClick={openBlankBoard} disabled={making} data-testid="blank-board">
-            {t('home.cta.board')}
-          </Button>
-        </div>
-      </section>
+  const remove = async (id) => {
+    setConfirm(null);
+    await deleteDocument(id).catch(() => null);
+    load();
+  };
 
-      {/* Offered before anything else: a teacher who closed the studio mid-lesson wants that sheet
-          back, not a menu. The card only exists while the document it points at is still stored. */}
-      {resume.target ? (
-        <section className="card" aria-label={t('home.resume.title')}>
-          <div className="card__title">
-            <span className="card__icon">
-              <Icon name="clock" size={22} />
-            </span>
-            <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-              <h2>{t('home.resume.title')}</h2>
-              <span className="card__meta">{resume.target.document.name}</span>
-            </div>
-          </div>
-          <p>{t('home.resume.body', { page: tn(resume.target.page) })}</p>
-          <div className="screen__actions">
-            <Button to={`/workspace/${resume.target.document.id}`} variant="primary" size="wide" icon="pen">
-              {t('home.resume.action')}
-            </Button>
-          </div>
-        </section>
+  return (
+    <div className="xh">
+      {showGuide ? <FirstRunGuide t={t} onDone={() => setShowGuide(false)} /> : null}
+
+      <div className="xh__actions">
+        <TapButton className="xh__big xh__big--primary" disabled={busy} onTap={() => inputRef.current?.click()}>
+          <Icon name="filePlus" size={40} />
+          <span>{busy ? t('common.running') : t('home.cta.open')}</span>
+        </TapButton>
+        <TapButton className="xh__big" disabled={busy} onTap={blank} data-testid="blank-board">
+          <Icon name="board" size={40} />
+          <span>{t('home.cta.board')}</span>
+        </TapButton>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ANY_ACCEPT}
+          hidden
+          id="pdf-file-input"
+          data-testid="open-input"
+          onChange={(event) => pick(event.target.files?.[0])}
+        />
+      </div>
+
+      {error ? (
+        <div className="xh__error">
+          <Notice tone="error" title={error} />
+        </div>
       ) : null}
 
-      <section className="home-tiles" aria-label={t('nav.menu')}>
-        {TILES.map((tile) => (
-          <Link key={tile.to} to={tile.to} className="tile">
-            <span className="tile__icon">
-              <Icon name={tile.icon} size={26} />
-            </span>
-            <span className="tile__title">{t(tile.titleKey)}</span>
-            <span className="tile__desc">{t(tile.descKey)}</span>
-          </Link>
-        ))}
-      </section>
+      <h2 className="xh__heading">{t('xo.recent')}</h2>
 
+      {docs && docs.length === 0 ? <p className="xh__empty">{t('recent.empty.body')}</p> : null}
+
+      <div className="xh__grid">
+        {(docs || []).map((doc) => (
+          <div className="xh__card" key={doc.id}>
+            <TapButton className="xh__open" onTap={() => navigate(`/workspace/${doc.id}`)}>
+              <span className="xh__thumb">
+                <span className="xh__pdf">PDF</span>
+              </span>
+              <span className="xh__name">{doc.name || t('doc.untitled')}</span>
+              <span className="xh__meta">
+                {doc.numPages ? `${tn(doc.numPages)} ${t('ws.page.label')} · ` : ''}
+                {formatDateTime(doc.lastOpenedAt || doc.addedAt, locale)}
+              </span>
+            </TapButton>
+            <TapButton
+              className="xh__more"
+              aria-label={t('xo.more')}
+              onTap={(event) => {
+                const anchor = event.currentTarget;
+                setMenu((current) => (current?.id === doc.id ? null : { id: doc.id, anchor }));
+              }}
+            >
+              <Icon name="more" size={22} />
+            </TapButton>
+          </div>
+        ))}
+      </div>
+
+      {menu ? (
+        <Popover anchor={menu.anchor} onClose={() => setMenu(null)} width={240} className="xo-menu">
+          <TapButton
+            className="xo-menu__item"
+            onTap={() => {
+              setMenu(null);
+              navigate(`/workspace/${menu.id}`);
+            }}
+          >
+            <Icon name="pen" size={22} />
+            <span>{t('ws.title')}</span>
+          </TapButton>
+          <TapButton
+            className="xo-menu__item is-danger"
+            onTap={() => {
+              setConfirm(menu.id);
+              setMenu(null);
+            }}
+          >
+            <Icon name="trash" size={22} />
+            <span>{t('common.delete')}</span>
+          </TapButton>
+        </Popover>
+      ) : null}
+
+      {confirm ? (
+        <div className="xh__dialog-scrim" onPointerDown={() => setConfirm(null)}>
+          <div className="xh__dialog" onPointerDown={(event) => event.stopPropagation()}>
+            <p>{t('recent.confirm')}</p>
+            <div className="xh__dialog-row">
+              <TapButton className="xo-chip" onTap={() => setConfirm(null)}>
+                {t('common.cancel')}
+              </TapButton>
+              <TapButton className="xo-chip xh__danger" onTap={() => remove(confirm)}>
+                {t('common.delete')}
+              </TapButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

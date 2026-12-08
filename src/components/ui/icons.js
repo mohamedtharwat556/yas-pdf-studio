@@ -1,4 +1,8 @@
 export const ICONS = {
+  search: { c: [{ cx: 11, cy: 11, r: 7 }], d: ['M20 20l-4.4-4.4'] },
+  more: { c: [{ cx: 12, cy: 5, r: 1.3 }, { cx: 12, cy: 12, r: 1.3 }, { cx: 12, cy: 19, r: 1.3 }], d: [] },
+  shapes: { c: [{ cx: 16.5, cy: 7.5, r: 4 }], d: ['M3 21h9v-9H3z'] },
+  pages: { d: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'] },
   home: { d: ['M3 11 12 4l9 7', 'M5 10v10h5v-6h4v6h5V10'] },
   filePlus: { d: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M12 12v6', 'M9 15h6'] },
   clock: { c: [{ cx: 12, cy: 12, r: 9 }], d: ['M12 7v5l3 2'] },

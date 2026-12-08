@@ -120,6 +120,8 @@ function SettingsScreen() {
         <p>{t('settings.body')}</p>
       </header>
 
+      <LicenseSection />
+
       <section className="card">
         <div className="card__title">
           <span className="card__icon">
@@ -288,8 +290,6 @@ function SettingsScreen() {
           </div>
         )}
       </section>
-
-      <LicenseSection />
 
       {/* Storage, the device report, offline status and version numbers are for whoever looks after the
           board, not for the lesson. They stay one tap away, folded under "Advanced", together with the
