@@ -422,18 +422,105 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     });
   }, []);
 
-  // Pressing the button on a sheet that already has its words (a typed PDF, or a scan read before) used to
-  // do nothing at all, which on a board reads as "broken". It now says why and what to do instead.
-  const [ocrNothing, setOcrNothing] = useState(false);
-  const runOcr = useCallback(() => {
-    if (!ocrTargets.length) {
-      setOcrNothing(true);
-      setTimeout(() => setOcrNothing(false), 6000);
-      return;
+  // The text button reads the page and shows what it says: the words of the sheet in front of the teacher,
+  // ready to copy or send. The sheet on screen is read first so its words appear in seconds; the rest of a
+  // scanned file follows behind it and becomes searchable as it goes. A typed PDF shows its own words at once.
+  const [textOpen, setTextOpen] = useState(false);
+  const [ocrNothing] = useState(false);
+  // Only a page without words of its own is worth reading: a typed PDF already says what it says.
+  const scannedOnly = useCallback(
+    async (targets) => {
+      const out = [];
+      for (const target of targets) {
+        try {
+          const page = await doc.getPage(target.pageNumber);
+          const content = await page.getTextContent();
+          if (!content.items.some((item) => String(item.str || '').trim())) out.push(target);
+        } catch {
+          out.push(target);
+        }
+      }
+      return out;
+    },
+    [doc]
+  );
+  const ocrStartRef = useRef(false);
+  const runOcr = async () => {
+    setTextOpen(true);
+    if (!doc || ocr.running || ocrStartRef.current) return;
+    ocrStartRef.current = true;
+    try {
+      await startOcrHere();
+    } finally {
+      ocrStartRef.current = false;
     }
-    setOcrNothing(false);
-    ocr.run(ocrTargets);
-  }, [ocr, ocrTargets]);
+  };
+  async function startOcrHere() {
+    const here = sheetList[currentPage - 1];
+    const first = here && sheetKind(here) === 'file' ? here.source : null;
+    const target = ocrTargets.find((item) => item.pageNumber === first);
+    if (!target) return;
+    const list = await scannedOnly([target]);
+    if (list.length) ocr.run(list);
+  }
+  // With the text open, turning to another page reads that page too.
+  useEffect(() => {
+    if (textOpen && !ocr.running && !ocr.error) runOcr();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textOpen, currentPage]);
+  // Every scanned page of the file, so a search finds words anywhere in it.
+  const [allChecked, setAllChecked] = useState(null);
+  const readAll = useCallback(async () => {
+    if (!doc || ocr.running) return;
+    const list = await scannedOnly(ocrTargets);
+    setAllChecked(list.length);
+    if (list.length) ocr.run(list);
+  }, [doc, ocr, ocrTargets, scannedOnly]);
+
+  // What the sheet on screen says: the recognised text of a scan, or the PDF's own text layer.
+  const textSheet = sheetList[currentPage - 1];
+  const textPage = textSheet && sheetKind(textSheet) === 'file' ? textSheet.source : null;
+  const [nativeText, setNativeText] = useState({ page: null, text: '' });
+  useEffect(() => {
+    if (!textOpen || !doc || !Number.isFinite(textPage)) return undefined;
+    let alive = true;
+    doc
+      .getPage(textPage)
+      .then((page) => page.getTextContent())
+      .then((content) => {
+        const text = content.items.map((item) => (item.str || '') + (item.hasEOL ? '\n' : '')).join('').replace(/[ \t]+\n/g, '\n').trim();
+        if (alive) setNativeText({ page: textPage, text });
+      })
+      .catch(() => {
+        if (alive) setNativeText({ page: textPage, text: '' });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [textOpen, doc, textPage]);
+  const readText = Number.isFinite(textPage) ? String(ocr.read.get(textPage)?.text || '').trim() : '';
+  // A typed page's own words are exact; a recognised read is only for pages that have none.
+  const pageText = (nativeText.page === textPage ? nativeText.text : '') || readText;
+  const pageWaiting = !pageText && ocr.running && Number.isFinite(textPage) && !ocr.read.has(textPage);
+  const [copied, setCopied] = useState(false);
+  const copyText = useCallback(async () => {
+    if (!pageText) return;
+    try {
+      await navigator.clipboard.writeText(pageText);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = pageText;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }, [pageText]);
+  const shareText = useCallback(() => {
+    if (pageText && navigator.share) navigator.share({ text: pageText }).catch(() => null);
+  }, [pageText]);
 
   const cancelOcr = useCallback(() => ocr.cancel(), [ocr]);
 
@@ -769,10 +856,54 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
             chromeSlot
           )
         : null}
-      {chromeSlot && (searchOpen || (ocrView.message && (ocrView.running || ocrView.tone || ocrNothing))) ? (
+      {chromeSlot && textOpen ? (
+        <div className="xo-text" role="dialog" aria-label={t('xo.text.title')}>
+          <div className="xo-text__head">
+            <strong>
+              {t('xo.text.title')} · {t('ws.page.label')} {tn(currentPage)}
+            </strong>
+            <div className="xo-text__actions">
+              <Button variant="ghost" icon="copy" disabled={!pageText} onClick={copyText}>
+                {copied ? t('xo.text.copied') : t('xo.text.copy')}
+              </Button>
+              {typeof navigator !== 'undefined' && navigator.share ? (
+                <Button variant="ghost" icon="share" disabled={!pageText} onClick={shareText}>
+                  {t('xo.share')}
+                </Button>
+              ) : null}
+              <Button variant="ghost" icon="close" onClick={() => setTextOpen(false)} aria-label={t('common.close')} />
+            </div>
+          </div>
+          {ocr.running ? (
+            <p className="xo-text__status" aria-live="polite">
+              {ocrView.message} {tn(ocrView.progress.done)} / {tn(ocrView.progress.total)}
+              <Button variant="ghost" icon="close" onClick={cancelOcr}>
+                {t('pdf.ocr.cancel')}
+              </Button>
+            </p>
+          ) : null}
+          {pageText ? (
+            <pre className="xo-text__body" dir="auto">{pageText}</pre>
+          ) : (
+            <p className="xo-text__empty">
+              {pageWaiting ? t('xo.text.waiting') : !Number.isFinite(textPage) ? t('xo.text.blank') : ocr.error ? t('pdf.ocr.failed') : t('xo.text.none')}
+            </p>
+          )}
+          {ocr.error?.message && !pageText ? <p className="xo-text__hint" dir="ltr">{String(ocr.error.message).slice(0, 160)}</p> : null}
+          {!ocr.running && ocrTargets.length > 0 && allChecked !== 0 ? (
+            <p className="xo-text__hint">
+              <Button variant="ghost" icon="search" onClick={readAll}>
+                {t('xo.text.readAll')}
+              </Button>
+            </p>
+          ) : null}
+          {!ocr.running && ocr.readCount > 0 ? <p className="xo-text__hint">{t('xo.text.searchHint')}</p> : null}
+        </div>
+      ) : null}
+      {chromeSlot && (searchOpen || (ocrView.message && (ocrView.running || ocrView.tone || ocrNothing) && !textOpen)) ? (
         <div className="xo-sub">
           {searchOpen ? <PDFSearch ref={searchInputRef} search={search} onClose={toggleSearch} /> : null}
-          {ocrView.message && (ocrView.running || ocrView.tone || ocrNothing) ? (
+          {ocrView.message && (ocrView.running || ocrView.tone || ocrNothing) && !textOpen ? (
             <p className={`xo-sub__msg${ocrView.tone === 'warn' ? ' is-warn' : ''}`} aria-live="polite">
               {ocrView.message}
               {ocrView.running ? ` ${tn(ocrView.progress.done)} / ${tn(ocrView.progress.total)}` : ''}
