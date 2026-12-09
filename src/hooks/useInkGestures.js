@@ -47,6 +47,7 @@ const PALM_CONTACT_PX = 26;
 // never a pinch and never two writers — and they wipe the board.
 const PALM_CLUSTER_PX = 150;
 const PALM_CLUSTER_MS = 450;
+const PALM_STILL_PX = 24;
 
 function isPalmContact(event, threshold) {
   if (event.pointerType !== 'touch') return false;
@@ -462,7 +463,10 @@ export default function useInkGestures({
     if (!primary || !gesture || event.pointerType !== 'touch' || primary.type !== 'touch') return false;
     if (gesture.kind === 'pan' || gesture.kind === 'present' || gesture.kind === 'curtain') return false;
     const near = Math.hypot(event.clientX - primary.x, event.clientY - primary.y) <= PALM_CLUSTER_PX;
-    const together = event.timeStamp - primary.t <= PALM_CLUSTER_MS || gesture.palm;
+    // A hand lands all at once and before anything moves. Once the pen has started a line, a knuckle or the
+    // little finger brushing the glass beside it is just the writing hand, never a wipe.
+    const fresh = event.timeStamp - primary.t <= PALM_CLUSTER_MS && (primary.travel || 0) < PALM_STILL_PX;
+    const together = gesture.palm || (gesture.kind === 'stroke' ? fresh && event.timeStamp - primary.t <= 220 : fresh);
     if (!near || !together) return false;
     const point = toUser(event);
     if (!point) return false;
@@ -495,6 +499,16 @@ export default function useInkGestures({
     if (pinchState.active) return;
     if (gestureRef.current) {
       if (joinPalm(event)) return;
+      // The writing hand itself: a knuckle resting beside a line in progress neither wipes nor writes.
+      const primary = primaryRef.current;
+      if (
+        gestureRef.current.kind === 'stroke' &&
+        primary &&
+        event.pointerType === 'touch' &&
+        Math.hypot(event.clientX - primary.x, event.clientY - primary.y) <= PALM_CLUSTER_PX
+      ) {
+        return;
+      }
       startSide(event);
       return;
     }
@@ -735,6 +749,8 @@ export default function useInkGestures({
     // ignored rather than dragging the stroke away from the first.
     if (gesturePointerRef.current !== null && event.pointerId !== gesturePointerRef.current) return;
     if (primaryRef.current) {
+      const moved = Math.hypot(event.clientX - primaryRef.current.x, event.clientY - primaryRef.current.y);
+      primaryRef.current.travel = (primaryRef.current.travel || 0) + moved;
       primaryRef.current.x = event.clientX;
       primaryRef.current.y = event.clientY;
     }
