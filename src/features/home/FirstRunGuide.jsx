@@ -3,7 +3,7 @@ import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 
 // Three cards the first time the studio opens, so a teacher who has never seen it knows the three things
-// that make a lesson: open a sheet, write with the pen, wipe with the palm. Seen once, then never again
+// that make a lesson: open a sheet, write with the pen, wipe with the eraser. Seen once, then never again
 // unless Settings asks for it.
 const SEEN_KEY = 'yas.guideSeen';
 const STEPS = [

@@ -81,11 +81,13 @@ export default function useDrawingTool() {
   const gridOn = settings.geometryGrid === true;
   // The wipe reads the same two preferences in the overlay and in the settings screen, so the threshold the
   // teacher chose is one number, not two that can drift apart.
-  const palmErase = settings.palmErase === true;
+  // Palm wipe is off for good: on infrared boards the writing hand set it off. The eraser tool wipes.
+  const palmErase = false;
   const palmThreshold = PALM_ERASE_LEVELS[settings.palmSensitivity] || PALM_ERASE_LEVELS.balanced;
   // What the other end of the stylus does is a preference, so both the rail and the gesture machine read
   // it from here instead of keeping a copy that could fall out of step with the settings screen.
-  const penBackAction = settings.penBackAction || 'color';
+  // The back of the pen (or the swap button) always writes in the second colour.
+  const penBackAction = 'color';
   // One eraser size for the rail, the back of the pen and the palm, kept as a preference so the circle a
   // teacher chose this morning is the one in their hand this afternoon.
   const eraserSize = ERASER_SIZES[settings.eraserSize] ? settings.eraserSize : 'medium';

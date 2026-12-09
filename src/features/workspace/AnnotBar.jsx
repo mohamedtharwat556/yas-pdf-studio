@@ -2,14 +2,13 @@ import { memo, useCallback, useState } from 'react';
 import Icon from '../../components/ui/Icon';
 import Popover, { TapButton } from '../../components/ui/Popover';
 import { useApp } from '../../app/providers/SettingsProvider';
-import { ERASER_SIZE_KEYS, ERASER_SIZES, FINGER_MODES, PALM_ERASE_LEVEL_KEYS, PEN_BACK_ACTIONS, PEN_TIP_DETECTS } from '../../services/db/settings';
+import { ERASER_SIZE_KEYS, ERASER_SIZES, FINGER_MODES, PEN_TIP_DETECTS } from '../../services/db/settings';
 import PenCalibration from '../settings/PenCalibration';
-import TouchTester from '../settings/TouchTester';
 import { POLYGON_MAX_SIDES, POLYGON_MIN_SIDES } from '../../engines/geometry/shapes.js';
 
 // One row of tools. Pressing a tool picks it AND opens everything that belongs to it right under it:
-// the pen shows its colour, its thickness, what the back of the pen does and the palm wipe; the eraser
-// shows its sizes and the palm wipe. Nothing has to be looked for anywhere else.
+// the pen shows its colour, its thickness, the colour the back of the pen writes in; the eraser
+// shows its sizes. Nothing has to be looked for anywhere else.
 const SHAPES = [
   { id: 'line', icon: 'line', label: 'ws.tool.line' },
   { id: 'arrow', icon: 'arrowTool', label: 'ws.tool.arrow' },
@@ -79,10 +78,8 @@ function Choice({ options, value, onPick }) {
 function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleCalc, onHide, onClearPage }) {
   const { t, settings, update } = useApp();
   const [menu, setMenu] = useState(null);
-  const [testing, setTesting] = useState(false);
   const close = useCallback(() => {
     setMenu(null);
-    setTesting(false);
   }, []);
   const { tool, style, palette, widths } = draw;
 
@@ -115,18 +112,6 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
       </div>
     </Section>
   );
-  const palmBlock = (
-    <Section title={t('xo.palm')}>
-      <p className="xo-pop__note">
-        <Icon name="check" size={18} /> {t('xo.palmAuto')}
-      </p>
-      <Choice
-        options={PALM_ERASE_LEVEL_KEYS.map((key) => ({ value: key, label: t(`palm.${key}`) }))}
-        value={settings.palmSensitivity || 'balanced'}
-        onPick={(value) => update('palmSensitivity', value)}
-      />
-    </Section>
-  );
   const eraserSizes = (
     <Section title={t('ws.eraser.size')}>
       <div className="xo-pop__row">
@@ -143,17 +128,8 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
   );
   const backBlock = (
     <Section title={t('xo.back')}>
-      <Choice
-        options={PEN_BACK_ACTIONS.map((key) => ({ value: key, label: t(`penback.${key}`) }))}
-        value={draw.penBackAction}
-        onPick={(value) => update('penBackAction', value)}
-      />
-      {draw.penBackAction === 'color' ? (
-        <>
-          <span className="xo-pop__sub">{t('ws.tools.backColor')}</span>
-          <Swatches palette={palette} current={style.altColor} onPick={(color) => draw.updateStyle({ altColor: color })} />
-        </>
-      ) : null}
+      <span className="xo-pop__sub">{t('ws.tools.backColor')}</span>
+      <Swatches palette={palette} current={style.altColor} onPick={(color) => draw.updateStyle({ altColor: color })} />
       <TapButton className={`xo-chip xo-chip--wide${draw.manualBack ? ' is-on' : ''}`} onTap={draw.toggleManualBack}>
         <span className="xo-dot" style={{ backgroundColor: style.altColor, inlineSize: 16, blockSize: 16 }} />
         {draw.manualBack ? t('xo.backNowOn') : t('xo.backNowOff')}
@@ -176,17 +152,6 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
         value={settings.penTipDetect === 'size' ? 'write' : settings.fingerMode === 'pan' ? 'pan' : 'write'}
         onPick={(value) => update('fingerMode', value)}
       />
-    </Section>
-  );
-  const testBlock = (
-    <Section title={t('touchtest.title')}>
-      {testing ? (
-        <TouchTester t={t} settings={settings} />
-      ) : (
-        <TapButton className="xo-chip xo-chip--wide" onTap={() => setTesting(true)}>
-          <Icon name="touch" size={18} /> {t('xo.tryBoard')}
-        </TapButton>
-      )}
     </Section>
   );
   const gridMenu = (list) => (
@@ -214,7 +179,6 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
         {widthBlock}
         {backBlock}
         {fingerBlock}
-        {palmBlock}
         <TapButton className={`xo-chip xo-chip--wide${draw.shapeAssist ? ' is-on' : ''}`} onTap={draw.toggleShapeAssist}>
           {draw.shapeAssist ? <Icon name="check" size={18} /> : null}
           {t('ws.shapes.label')}
@@ -245,8 +209,6 @@ function AnnotBar({ draw, enabled, boardOpen, onToggleBoard, calcOpen, onToggleC
             <Icon name="trash" size={18} /> {t('xo.clearPage')}
           </TapButton>
         ) : null}
-        {palmBlock}
-        {testBlock}
       </>
     );
   } else if (menu?.name === 'text') {

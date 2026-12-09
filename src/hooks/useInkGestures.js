@@ -460,6 +460,7 @@ export default function useInkGestures({
   const joinPalm = (event) => {
     const primary = primaryRef.current;
     const gesture = gestureRef.current;
+    if (!palmErase) return false;
     if (!primary || !gesture || event.pointerType !== 'touch' || primary.type !== 'touch') return false;
     if (gesture.kind === 'pan' || gesture.kind === 'present' || gesture.kind === 'curtain') return false;
     const near = Math.hypot(event.clientX - primary.x, event.clientY - primary.y) <= PALM_CLUSTER_PX;
