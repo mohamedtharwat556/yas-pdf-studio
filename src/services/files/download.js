@@ -19,7 +19,13 @@ function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error || new Error('blob-read-failed'));
-    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    // The data URL's type can itself hold a comma ("video/webm;codecs=vp9,opus"), so the payload is what
+    // follows the base64 marker, not the first comma.
+    reader.onload = () => {
+      const url = String(reader.result);
+      const at = url.indexOf(';base64,');
+      resolve(at >= 0 ? url.slice(at + 8) : url.slice(url.indexOf(',') + 1));
+    };
     reader.readAsDataURL(blob);
   });
 }
@@ -33,14 +39,38 @@ async function saveBlobNatively(blob, filename) {
     import('@capacitor/filesystem'),
     import('@capacitor/share'),
   ]);
+  const data = await blobToBase64(blob);
   const written = await Filesystem.writeFile({
     path: filename,
-    data: await blobToBase64(blob),
+    data,
     directory: 'CACHE',
     recursive: true,
   });
-  await Share.share({ title: filename, url: written.uri, dialogTitle: filename });
+  // A copy stays on the board in Documents/YAS PDF Studio, so closing the share sheet never loses a lesson
+  // or a recording. Android lets an app add its own files there without asking for any permission.
+  try {
+    await Filesystem.writeFile({
+      path: `YAS PDF Studio/${filename}`,
+      data,
+      directory: 'DOCUMENTS',
+      recursive: true,
+    });
+    lastKept = `Documents/YAS PDF Studio/${filename}`;
+  } catch {
+    lastKept = null;
+  }
+  try {
+    await Share.share({ title: filename, url: written.uri, dialogTitle: filename });
+  } catch {
+    // Closing the sheet without picking an app is not a failure: the copy above is already kept.
+  }
   return true;
+}
+
+let lastKept = null;
+// Where the last file saved on the board was kept, for the notice that follows an export.
+export function lastKeptPath() {
+  return lastKept;
 }
 
 export async function saveBlob(blob, filename) {

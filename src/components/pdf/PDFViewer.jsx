@@ -469,13 +469,21 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [textOpen, currentPage]);
   // Every scanned page of the file, so a search finds words anywhere in it.
-  const [allChecked, setAllChecked] = useState(null);
-  const readAll = useCallback(async () => {
-    if (!doc || ocr.running) return;
-    const list = await scannedOnly(ocrTargets);
-    setAllChecked(list.length);
-    if (list.length) ocr.run(list);
-  }, [doc, ocr, ocrTargets, scannedOnly]);
+  // Which unread pages are scans at all: a typed file never offers to be read.
+  const [scanTargets, setScanTargets] = useState([]);
+  useEffect(() => {
+    if (!textOpen || !doc || ocr.running) return undefined;
+    let alive = true;
+    scannedOnly(ocrTargets).then((list) => {
+      if (alive) setScanTargets(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [textOpen, doc, ocr.running, ocrTargets, scannedOnly]);
+  const readAll = useCallback(() => {
+    if (!ocr.running && scanTargets.length) ocr.run(scanTargets);
+  }, [ocr, scanTargets]);
 
   // What the sheet on screen says: the recognised text of a scan, or the PDF's own text layer.
   const textSheet = sheetList[currentPage - 1];
@@ -890,7 +898,7 @@ export default function PDFViewer({ documentId, blob, fileName, onInfo, onViewpo
             </p>
           )}
           {ocr.error?.message && !pageText ? <p className="xo-text__hint" dir="ltr">{String(ocr.error.message).slice(0, 160)}</p> : null}
-          {!ocr.running && ocrTargets.length > 0 && allChecked !== 0 ? (
+          {!ocr.running && scanTargets.length > 0 ? (
             <p className="xo-text__hint">
               <Button variant="ghost" icon="search" onClick={readAll}>
                 {t('xo.text.readAll')}
