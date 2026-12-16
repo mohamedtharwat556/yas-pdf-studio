@@ -453,6 +453,65 @@ void main() {
     expect(state(t).strokes, isEmpty);
   });
 
+  testWidgets('two fingers of one hand turn the page and zoom, and leave no ink', (t) async {
+    await t.pumpWidget(board());
+    Future<void> both(Offset from, Offset a, Offset b) async {
+      final one = Contact(t, 14), two = Contact(t, 17);
+      await one.down(from);
+      await two.down(from + const Offset(45, 10));
+      for (var i = 1; i <= 20; i++) {
+        await one.to(from + a * (i / 20));
+        await two.to(from + const Offset(45, 10) + b * (i / 20));
+      }
+      await one.up();
+      await two.up();
+    }
+
+    await both(const Offset(300, 400), const Offset(-8, -130), const Offset(12, -140));
+    await both(const Offset(300, 200), const Offset(10, 140), const Offset(0, 120));
+    await both(const Offset(300, 300), const Offset(130, 0), const Offset(135, 8));
+    expect(named('swipe'), [1, -1, 1]);
+    expect(state(t).scale, 1);
+    // One of them hardly moves.
+    await both(const Offset(400, 250), const Offset(-190, 80), const Offset(40, 60));
+    expect(state(t).scale, greaterThan(2));
+    expect(named('swipe').length, 3);
+    expect(named('stroke'), isEmpty);
+    expect(state(t).strokes, isEmpty);
+  });
+
+  testWidgets('a pen and the hand that moves along with it draw a line', (t) async {
+    await t.pumpWidget(board());
+    for (final penFirst in [true, false]) {
+      final pen = Contact(t, 6), hand = Contact(t, 14);
+      await (penFirst ? pen : hand).down(penFirst ? const Offset(300, 300) : const Offset(340, 360));
+      await (penFirst ? hand : pen).down(penFirst ? const Offset(340, 360) : const Offset(300, 300));
+      for (var i = 1; i <= 20; i++) {
+        await pen.to(Offset(300 - i * 10, 300));
+        await hand.to(Offset(340 - i * 10, 360));
+      }
+      await pen.up();
+      await hand.up();
+    }
+    expect(named('swipe'), isEmpty);
+    expect(named('zoom'), isEmpty);
+    expect(named('stroke').length, 2);
+  });
+
+  testWidgets('a pen as wide as the still hand beside it loses nothing of its line', (t) async {
+    await t.pumpWidget(board());
+    final hand = Contact(t, 10), pen = Contact(t, 10);
+    await hand.down(const Offset(340, 360));
+    await pen.down(const Offset(300, 300));
+    for (var i = 1; i <= 20; i++) {
+      await pen.to(Offset(300 - i * 10, 300));
+      await hand.to(Offset(340 - i % 3, 360));
+    }
+    await pen.up();
+    await hand.up();
+    expect(state(t).strokes.single.at(0), const Offset(300, 300));
+  });
+
   testWidgets('two fingers swiped turn the page', (t) async {
     await t.pumpWidget(board());
     for (final move in [const Offset(0, -120), const Offset(0, 120), const Offset(120, 0)]) {

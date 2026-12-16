@@ -16,14 +16,18 @@ from flet.controls.base_control import BaseControl  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import main  # noqa: E402
+import update  # noqa: E402
+import version  # noqa: E402
+from calculator.body import place  # noqa: E402
 from lesson.ink import Stroke, pack  # noqa: E402
 from lesson.pdf import pdfium, raw, wide  # noqa: E402
 from lesson.sheets import BookPage, QuestionBoard  # noqa: E402
 from license import License  # noqa: E402
-from ui.calculator import Calculator  # noqa: E402
+from ui.calculator import KEYS_FROM, Calculator  # noqa: E402
 from ui.clock import Clock  # noqa: E402
 from ui.hand import told_apart  # noqa: E402
 from ui.names import Names  # noqa: E402
+from test_calculator import rows  # noqa: E402
 
 
 def book(count):
@@ -85,6 +89,7 @@ class ScreenTest(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(ft.Service, "_auto_register", False):
             self.app = main.App(self.page)
         await self.app.check()
+        self.app.welcomed = True
         await self.app.enter(self.app.library.add_book, book(30), "كتاب.pdf")
         self.desk = self.app.desk
 
@@ -239,32 +244,42 @@ class ScreenTest(unittest.IsolatedAsyncioTestCase):
     async def test_calculator(self):
         desk = self.desk
         await self.bag("حاسبة ودوال")
-        panel = desk.panels[0]
-        for key in ("sin", "3", "0", ")", "+", "1", "="):
-            panel.press(key)
-        self.assertEqual(panel.answer.value.strip("⁦⁩"), "= 1.5 = 3/2")
-        await self.tap(panel.control, "حطّها على السبورة")
-        self.assertEqual(desk.lesson.at.ink.things[0].text, "sin(30)+1 = 1.5")
-        panel.press("×")
-        panel.press("2")
-        panel.press("=")
-        self.assertEqual(panel.result, 3)
-        panel.press("1")
-        panel.press("÷")
-        panel.press("0")
-        panel.press("=")
-        self.assertIn("صفر", panel.answer.value)
-        for key in ("C", "x", "^", "2"):
-            panel.press(key)
-        await self.tap(panel.control, "ارسم الدالة")
+        panel, shown = desk.panels[0], lambda: rows(desk.app.machine.view())
+
+        async def touch(flow):
+            for key in flow.split():
+                left, top, wide, high = place(key)
+                at = Bag_(x=(left + wide / 2) * panel.scale, y=(top + high / 2 - KEYS_FROM) * panel.scale)
+                await panel.touch(Bag_(local_position=at))
+
+        before = panel.glass.src
+        await touch("sin 3 0 ) + 1 =")
+        self.assertEqual(shown(), ["3/2"])
+        self.assertNotEqual(panel.glass.src, before)
         ink = desk.lesson.at.ink
-        self.assertEqual((len(ink.strokes), [bool(t.picture) for t in ink.things]), (1, [False, True, False]))
-        panel.press("C")
-        panel.press("x")
-        await self.tap(panel.control, "ارسم الدالة")
-        self.assertEqual((len(ink.strokes), len(desk.board.pictures)), (2, 1))
+        await self.tap(panel.control, "على السبورة")  # with a fraction in it, a picture
+        self.assertTrue(ink.things[0].picture)
+        await touch("× 2 =")
+        self.assertEqual(shown(), ["3"])
+        await touch("2 + 5 =")
+        await self.tap(panel.control, "على السبورة")
+        self.assertEqual(ink.things[1].text, "2+5 = 7")
+        one, other = (t.box for t in ink.things)
+        self.assertTrue(one[1] + one[3] <= other[1] or other[1] + other[3] <= one[1])  # not over what is there
+        await touch("1 ÷ 0 =")
+        self.assertIn("صفر", panel.strip.controls[0].value)
+        await touch("ac alpha ) square")
+        await self.tap(panel.control, "ارسمها")
+        self.assertEqual((len(ink.strokes), ink.things[-1].text, [bool(t.picture) for t in ink.things]), (1, "y = x²", [True, False, True, False]))
+        await touch("ac alpha )")
+        await self.tap(panel.control, "ارسمها")
+        self.assertEqual((len(ink.strokes), len(desk.board.pictures)), (2, 2))
+        await asyncio.gather(*(panel.press(k) for k in "ac 1 2 3 + 4 =".split()))  # faster than it draws
+        self.assertEqual(shown(), ["127"])
         await self.bag("حاسبة ودوال")
         self.assertFalse(desk.has(Calculator))
+        await self.bag("حاسبة ودوال")
+        self.assertEqual(shown(), ["127"])  # still there
 
     async def test_clock_and_names(self):
         desk = self.desk
@@ -554,6 +569,60 @@ class ScreenTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(told_apart(pens, hands), found, hands)
         self.assertEqual(told_apart([[0, 0, 1]] * 3, [[50, 50, 1]] * 3), (30, 0))  # a pen that says it is one
         self.assertEqual(told_apart([[0, 0, 1]] * 3, [[0, 0, 1]] * 3), (0, 0))  # a board that measures nothing
+
+    async def test_a_newer_version(self):
+        def release(tag, name="YAS-PDF-Studio.apk", host=update.FILES):
+            return {"tag_name": tag, "assets": [{"name": "app.exe", "browser_download_url": "x"},
+                                                {"name": name, "browser_download_url": f"{host}{tag}/{name}"}]}
+
+        self.assertIn(f'version = "{version.VERSION}"', (Path(main.__file__).parents[1] / "pyproject.toml").read_text("utf-8"))
+        self.assertEqual(update.newer(release("v0.10.0"), "0.6.0").link, update.FILES + "v0.10.0/YAS-PDF-Studio.apk")
+        for nothing in (release("v0.6.0"), release("v0.3.0"), release("v0.7.0", "notes.txt"), release("v0.7.0", host="https://elsewhere/")):
+            self.assertIsNone(update.newer(nothing, "0.6.0"))
+
+        app, found = self.app, update.Newer("9.0.0", update.FILES + "v9.0.0/a.apk")
+        app.tapped = 0
+        await app.leave()
+        words = lambda: [getattr(c, "value", "") for c in inside(self.page.controls[0]) if getattr(c, "visible", True)]
+        with mock.patch.object(update, "look", mock.AsyncMock(return_value=(True, found))):
+            app.activation()
+            watch = asyncio.create_task(app._watch())
+            await asyncio.sleep(0.02)
+            self.assertIn("فعّل", words())  # a code that is being typed stays
+            watch.cancel()
+            app.front()
+            await self.tap(self.page.controls[0], "فيه نسخة أحدث")
+        about = self.page.dialogs[-1]
+        self.assertIn(version.VERSION, [getattr(c, "value", "") for c in inside(about)])
+        with mock.patch.object(app.browser, "launch_url", mock.AsyncMock()) as went:
+            await self.tap(about, "نزّل النسخة الجديدة")
+        went.assert_awaited_with(found.link)
+        for known, said in ((True, "معاك أحدث نسخة."), (False, "معرفتش أوصل للإنترنت. جرّب لما يكون فيه نت.")):
+            with mock.patch.object(update, "look", mock.AsyncMock(return_value=(known, None))):
+                await self.tap(about, "شوف لو فيه أحدث")
+            self.assertIn(said, [getattr(c, "value", "") for c in inside(about)])
+
+    async def test_no_internet_is_no_trouble(self):
+        for trouble in (update.httpx.ConnectError("none"), OSError("no certificates")):
+            with mock.patch.object(update.httpx.AsyncClient, "get", mock.AsyncMock(side_effect=trouble)):
+                self.assertEqual(await update.look(), (False, None))
+
+    async def test_the_first_lesson_is_explained_once(self):
+        app = self.app
+        app.tapped, app.welcomed = 0, False
+        await app.leave()
+        before = len(self.page.dialogs)
+        for _ in range(2):
+            await app.enter(app.library.add_book, book(2), "تاني.pdf")
+            app.tapped = 0
+            await app.leave()
+        self.assertEqual(len(self.page.dialogs), before + 1)
+        await self.tap(self.page.dialogs[-1], "يلا نبدأ")
+        self.assertFalse(self.page.dialogs[-1].open)
+        self.assertTrue(app.library.settings["welcomed"])
+        app.tapped = 0
+        await app.guide()
+        self.assertEqual(app.desk.lesson.name, "دليل المدرس.pdf")
 
     async def test_the_way_out(self):
         self.app.tapped = 0

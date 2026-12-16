@@ -11,7 +11,7 @@ activation-log.csv
 # Finished builds: far too large for the repository.
 /*.exe
 /*.apk
-# The guide of the first app.
+# The teacher's guide to send, printed by python/guide/make.py.
 /*.pdf
 
 # Working notes and settings of this machine.

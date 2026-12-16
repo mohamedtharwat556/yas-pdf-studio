@@ -6,7 +6,7 @@ import math
 
 from PIL import Image, ImageDraw, ImageFont
 
-from lesson.calc import CalcError
+from calculator.numbers import CalcError
 
 UNIT = 40  # sheet points to one on the axes paper: see paper.py
 SIDE, RANGE = 420, 10  # the size of axes put on any other sheet, and how far they count each way

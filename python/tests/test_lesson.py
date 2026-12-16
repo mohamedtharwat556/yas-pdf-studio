@@ -13,7 +13,6 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from lesson import backup  # noqa: E402
-from lesson.calc import CalcError, evaluate, fraction, parse, show  # noqa: E402
 from lesson.ink import Ink, Stroke, floats, pack, unpack  # noqa: E402
 from lesson.library import Library  # noqa: E402
 from lesson.order import Letter, read_order  # noqa: E402
@@ -131,42 +130,18 @@ class ShapesTest(unittest.TestCase):
         self.assertIsNone(angle([(0, 0), (1, 1), (2, 2)]))
 
 
-class CalcTest(unittest.TestCase):
-    def test_sums(self):
-        for text, want in {
-            "2+3×4": 14, "(2+3)×4": 20, "2^3^2": 512, "-2^2": -4, "8÷2(2+2)": 16, "√16+∛27": 7, "5!": 120, "50%×80": 40,
-            "sin30": 0.5, "sin(30)+cos(60)": 1, "sin⁻¹(0.5)": 30, "tan 45": 1, "2π": 2 * math.pi, "ln(e)": 1, "log 1000": 3,
-            "log2(8)": 3, "3²+4²": 25, "sin²(30)": 0.25, "2⁻¹": 0.5, "5C2": 10, "5P2": 20, "17 mod 5": 2, "|-7|": 7, "Ans+1": 8,
-            "٣+٤": 7, "1.5E3": 1500, "(-8)^(1÷3)": -2, "√(9": 3, "3−5": -2, "cos 90": 0, "2√9": 6, "10-2-3": 5, "floor(2.7)": 2,
-        }.items():
-            self.assertAlmostEqual(evaluate(text, ans=7), want, places=10, msg=text)
-        self.assertAlmostEqual(evaluate("sin(π÷2)", degrees=False), 1)
-        for text in ("", "2+", "1÷0", "√(-4)", "(-3)!", "tan90", "sin⁻¹(2)", "2+)", "سس", "ln 0", "200!", "9^999"):
-            with self.assertRaises(CalcError, msg=text):
-                evaluate(text)
-
-    def test_functions_of_x(self):
-        for text, at, want in (("x^2-4", 3, 5), ("2x+1", 4, 9), ("xsin(x)", 0, 0), ("sin 2x", math.pi / 4, 1), ("1/(x-1)", 3, 0.5),
-                               ("X²", 3, 9), ("e^x", 0, 1), ("3x(x+1)", 2, 18)):
-            self.assertAlmostEqual(parse(text, degrees=False)(at), want, msg=text)
-
-    def test_answers_are_shown_clean(self):
-        for value, want in ((0.1 + 0.2, "0.3"), (1 / 3, "0.333333333"), (120.0, "120"), (2e15, "2×10^15"), (-0.5, "-0.5"), (1234567.891, "1234567.891"),
-                            (math.pi, "3.141592654"), (0, "0"), (1e-9, "1×10^-9"), (math.inf, "مش معرّف"), (1e9, "1000000000"), (100, "100")):
-            self.assertEqual(show(value), want)
-        self.assertEqual([fraction(v) for v in (0.75, 1 / 3, math.pi, 4.0, -2.5)], ["3/4", "1/3", "", "", "-5/2"])
-
+class PlotTest(unittest.TestCase):
     def test_curves(self):
         box = 0, 0, 400, 400
-        (line,), = [curve(parse("x", False), (200, 200), 20, box)]
+        (line,), = [curve(float, (200, 200), 20, box)]
         self.assertAlmostEqual(line[0][0], 0, delta=1)
         self.assertAlmostEqual(line[-1][1], 0, delta=1)
-        self.assertEqual(len(curve(parse("tan(x)", False), (200, 200), 20, box)), 7)
-        self.assertEqual(len(curve(parse("1/x", False), (200, 200), 20, box)), 2)
-        self.assertEqual(curve(parse("√(-1-x²)", False), (200, 200), 20, box), [])
-        root, = curve(parse("√x", False), (200, 200), 20, box)
+        self.assertEqual(len(curve(math.tan, (200, 200), 20, box)), 7)
+        self.assertEqual(len(curve(lambda x: 1 / x if x else math.inf, (200, 200), 20, box)), 2)
+        self.assertEqual(curve(lambda x: math.sqrt(-1 - x * x), (200, 200), 20, box), [])
+        root, = curve(math.sqrt, (200, 200), 20, box)
         self.assertAlmostEqual(root[0][0], 200, delta=1)
-        for run in curve(parse("x³", False), (200, 200), 20, box):
+        for run in curve(lambda x: x ** 3, (200, 200), 20, box):
             self.assertTrue(all(-0.01 <= y <= 400.01 for _, y in run))
         self.assertGreater(Image.open(io.BytesIO(axes(10))).width, 1000)
 

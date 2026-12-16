@@ -161,10 +161,14 @@ class _Hand {
 /// A touch that came down next to a hand already on the glass: part of the same hand until it shows otherwise.
 class _Resting {
   final int beside;
-  final bool together; // both came down at nearly the same moment
+  final bool together, atOnce; // both came down at nearly the same moment, or in one movement
   final List<Offset> points;
+  double size;
 
-  _Resting(this.beside, this.together, Offset at) : points = [at];
+  _Resting(this.beside, Duration apart, this.size, Offset at)
+      : together = apart < BoardSurfaceState.young,
+        atOnce = apart < _Palming.together,
+        points = [at];
 }
 
 class BoardSurface extends StatefulWidget {
@@ -240,6 +244,7 @@ class BoardSurfaceState extends State<BoardSurface> with TickerProviderStateMixi
   Map<int, Offset>? _pinch;
   Offset _pinchFocus = Offset.zero, _pinchMoved = Offset.zero, _pinchOffset = Offset.zero;
   double _pinchSpan = 1, _pinchScale = 1, _spread = 1;
+  Offset _pinchLead = Offset.zero; // how far the fingers went before they were known to be fingers
 
   @override
   SheetData get _sheet => widget.sheet;
@@ -442,7 +447,7 @@ class BoardSurfaceState extends State<BoardSurface> with TickerProviderStateMixi
     // A pen that says it is a pen leaves no doubt about the rest: they are fingers.
     final near = _hasPen ? null : touches.where((h) => (h.last - at).distance < handSpan).firstOrNull;
     if (near != null) {
-      _resting[e.pointer] = _Resting(near.pointer, near.age < young, at);
+      _resting[e.pointer] = _Resting(near.pointer, near.age, _contact(e), at);
       return;
     }
     final first = touches.where((h) => h.age < young && h.reach < 60).firstOrNull;
@@ -479,13 +484,21 @@ class BoardSurfaceState extends State<BoardSurface> with TickerProviderStateMixi
 
   void _moveResting(_Resting resting, PointerMoveEvent e) {
     resting.points.add(e.localPosition);
+    resting.size = math.max(resting.size, _contact(e));
     final moved = e.localPosition - resting.points.first;
     final first = _hands[resting.beside];
-    if (first == null || moved.distance <= 12) return;
+    if (first == null) return;
+    // Two fingers of one hand are equally wide and land as one. A pen is thinner than the hand that holds it.
+    final alike = resting.atOnce &&
+        math.min(first.size, resting.size) > 0 &&
+        math.max(first.size, resting.size) < math.min(first.size, resting.size) * 1.6;
+    if (moved.distance <= (alike ? 24 : 12)) return;
     final other = first.last - first.start;
-    if (resting.together && first.reach.clamp(5, 60) == first.reach && moved.dx * other.dx + moved.dy * other.dy < 0) {
+    final parting = resting.together && first.reach.clamp(5, 60) == first.reach && moved.dx * other.dx + moved.dy * other.dy < 0;
+    if (parting || alike && first.reach.clamp(8, 100) == first.reach) {
       _resting.remove(e.pointer);
       _startPinch(first, e.pointer, e.localPosition);
+      _pinchLead = (moved + other) / 2;
     } else if (first.reach < 12) {
       // The touch that moves is the one writing: the one that landed first and stayed put was the hand.
       _takeOver(resting, first, e);
@@ -748,7 +761,7 @@ class BoardSurfaceState extends State<BoardSurface> with TickerProviderStateMixi
     _pinchSpan = math.max(1, (a - b).distance);
     _pinchScale = scale;
     _pinchOffset = offset;
-    _pinchMoved = Offset.zero;
+    _pinchMoved = _pinchLead = Offset.zero;
     _spread = 1;
   }
 
@@ -775,10 +788,13 @@ class BoardSurfaceState extends State<BoardSurface> with TickerProviderStateMixi
 
   void _endPinch() {
     _pinch = null;
+    final m = _pinchMoved + _pinchLead, spread = (_spread - 1).abs();
+    // Fingers held close together always part a little on the way.
+    final swiped = _pinchScale <= _fit * 1.02 && m.distance > 90 && (spread < 0.15 || spread * _pinchSpan < m.distance * 0.3);
+    if (swiped) _look(_pinchScale, _pinchOffset);
     _bake();
     _tellChosen();
-    final m = _pinchMoved;
-    if (_pinchScale <= _fit * 1.02 && _whole && (_spread - 1).abs() < 0.25 && m.distance > 90) {
+    if (swiped) {
       // Up is onwards, and so is right: an Arabic book turns that way.
       widget.onEvent('swipe', (m.dy.abs() > m.dx.abs() ? m.dy < 0 : m.dx > 0) ? 1 : -1);
     } else {

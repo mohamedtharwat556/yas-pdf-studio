@@ -80,8 +80,8 @@ class Bag:
             return
         size = h / 24
         wide, high = await desk.board.measure_text(words, size, w * 0.6)
-        await desk.put(things=[Thing(new_id("t"), (x + (w - wide) / 2, y + (h - high) / 3, wide, high), words,
-                                     desk.kit.pen.color, size)])
+        spot = desk.clear_spot(wide, high, (x, y, w, h))
+        await desk.put(things=[Thing(new_id("t"), (*spot, wide, high), words, desk.kit.pen.color, size)])
 
     async def words(self):
         """The printed words of the page, to be copied or sent."""

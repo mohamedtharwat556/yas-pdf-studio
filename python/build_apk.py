@@ -1,9 +1,10 @@
-"""Builds the Android app: python build_apk.py            -> YAS-PDF-Python.apk in the project root, for boards
+"""Builds the Android app: python build_apk.py            -> YAS-PDF-Studio-<version>.apk in the project root, for boards
                            python build_apk.py --emulator -> emulator.apk in the tools folder, for testing here
 
 Flutter, the Android SDK and every cache live in D:/android-build-tools, so drive C stays free.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TOOLS = Path("D:/android-build-tools")
 emulator = "--emulator" in sys.argv
+VERSION = re.search(r'"(.+)"', (HERE / "src" / "version.py").read_text().splitlines()[1])[1]
+assert f'version = "{VERSION}"' in (HERE / "pyproject.toml").read_text("utf-8"), "pyproject.toml has another version"
+major, minor, patch = map(int, VERSION.split("."))
 
 env = dict(os.environ)
 env.update(
@@ -33,7 +37,8 @@ env.update(
 for folder in ("APPDATA", "LOCALAPPDATA", "TEMP"):
     os.makedirs(env[folder], exist_ok=True)
 env["PATH"] = str(TOOLS / "flutter" / "3.47.9" / "bin") + os.pathsep + env["PATH"]
-command = [str(HERE / ".venv/Scripts/flet.exe"), "build", "apk", str(HERE), "--yes", "-vv"]
+command = [str(HERE / ".venv/Scripts/flet.exe"), "build", "apk", str(HERE), "--yes", "-vv",
+           "--build-version", VERSION, "--build-number", str(major * 10000 + minor * 100 + patch)]
 if emulator:
     # PyPI has no x86_64 build of pypdfium2, so the emulator gets one made from the same PDFium.
     env["PIP_FIND_LINKS"] = str(TOOLS / "emulator-wheels")
@@ -58,7 +63,7 @@ finally:
 if code:
     sys.exit(code)
 built = max((HERE / "build" / "apk").glob("*.apk"), key=lambda f: f.stat().st_mtime)
-target = TOOLS / "emulator.apk" if emulator else HERE.parent / "YAS-PDF-Python.apk"
+target = TOOLS / "emulator.apk" if emulator else HERE.parent / f"YAS-PDF-Studio-{VERSION}.apk"
 target.parent.mkdir(exist_ok=True)
 shutil.copyfile(built, target)
 print(f"{target}  {target.stat().st_size / 1e6:.1f} MB")

@@ -8,6 +8,8 @@ from pathlib import Path
 import flet as ft
 from yas_board import Device
 
+import update
+from calculator.machine import Machine
 from lesson.library import Library
 from lesson.pdf import Engine, OpenError
 from lesson.read import Reader
@@ -19,6 +21,7 @@ from ui.home import home
 from ui.stock import Stock
 from ui.floating import NAVY
 from ui.tools import Kit
+from ui.welcome import welcome
 
 AWAY = {ft.AppLifecycleState.HIDE, ft.AppLifecycleState.PAUSE, ft.AppLifecycleState.INACTIVE}
 
@@ -40,8 +43,12 @@ class App:
         self.library = Library(os.getenv("FLET_APP_STORAGE_DATA") or Path.home() / ".yas-pdf-studio")
         self.kit = Kit(self.library.settings.get("kit", {}))
         self.students = self.library.settings.get("students", {"names": "", "count": 30})
+        self.welcomed = self.library.settings.get("welcomed", False)
+        self.newer = None  # a version worth downloading
+        self.at_home = False
         self.pdf, self.disk, self.reading, self.reader = Engine(), Engine(), Engine(), Reader()
         self.desk, self.license, self.tapped = None, None, 0
+        self.machine = Machine()  # the calculator, which remembers whatever lesson is open
         self.picker, self.sharer, self.awake = ft.FilePicker(), ft.Share(), ft.Wakelock()
         self.browser, self.clipboard = ft.UrlLauncher(), ft.Clipboard()
         self.film, self.stock = Film(self), Stock(self)
@@ -69,8 +76,14 @@ class App:
         self.watching = asyncio.create_task(self._watch())
 
     async def _watch(self):
-        """A board left on for days still comes to the end of its trial."""
+        """A board left on for days still comes to the end of its trial, and still hears of a newer version."""
+        looked = None
         while True:
+            if looked is None or time.monotonic() - looked > 12 * 3600:
+                known, self.newer = await update.look()
+                looked = time.monotonic() if known else looked
+                if self.newer and self.at_home:
+                    self.front()
             await asyncio.sleep(900)
             was = self.license.open
             await self.check()
@@ -84,9 +97,11 @@ class App:
 
     def front(self):
         """Home, or where the app is activated once the trial is over."""
+        self.at_home = self.license.open
         self.put(home(self) if self.license.open else Gate(self).view)
 
     def activation(self):
+        self.at_home = False
         self.put(Gate(self).view)
 
     def put(self, view):
@@ -116,9 +131,13 @@ class App:
         except OSError:
             self.say("معرفتش أفتح الدرس: الملف مش موجود أو مفيش مساحة على الجهاز.")
             return
-        self.desk = Desk(self, lesson)
+        self.desk, self.at_home = Desk(self, lesson), False
         self.put(self.desk.view)
         await self.desk.show(lesson.at)
+        if not self.welcomed:
+            self.welcomed = True
+            self.save_settings()
+            welcome(self)
         await self.awake.enable()
 
     @once
@@ -138,6 +157,13 @@ class App:
             await self.film.stop()
         await self.disk.run(lambda: None)  # whatever was still being written before this is done by now
         await self.device.quit()
+
+    async def guide(self):
+        """The teacher's guide opens like any book, so it can be written on while trying things out."""
+        await self.open(lambda: self.library.add_book((Path(__file__).parent / "guide.pdf").read_bytes(), "دليل المدرس.pdf"))
+
+    async def download(self):
+        await self.browser.launch_url(self.newer.link)
 
     async def back(self):
         await self.page.views[0].confirm_pop(False)
@@ -179,7 +205,7 @@ class App:
             await self.desk.save()
 
     def save_settings(self):
-        values = {"kit": self.kit.state(), "spots": self.desk.spots, "students": self.students}
+        values = {"kit": self.kit.state(), "spots": self.desk.spots, "students": self.students, "welcomed": self.welcomed}
         asyncio.create_task(self.disk.run(self.library.save_settings, values))
 
     # ---- talking to the teacher ------------------------------------------------------------------------

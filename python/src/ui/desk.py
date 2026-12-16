@@ -193,6 +193,21 @@ class Desk:
         if choose:
             await self.board.select([s.id for s in strokes], [t.id for t in things])
 
+    def clear_spot(self, wide, high, seen):
+        """Where something this large goes: a little over the middle of what is on the glass, or the nearest place to it with nothing
+        written."""
+        x, y, w, h = seen
+        ink, edge = self.lesson.at.ink, h / 60
+        held = [t.box for t in ink.things]
+        for s in ink.strokes:
+            across, down = s.points[::2], s.points[1::2]
+            held.append((min(across), min(down), max(across) - min(across), max(down) - min(down)))
+        first = x + (w - wide) / 2, y + (h - high) / 3
+        spots = [(x + (w - wide) * i / 12, y + (h - high) * (j + 0.5) / 18) for i in range(1, 12) for j in range(1, 17)]
+        spots.sort(key=lambda s: 2 * abs(s[0] - first[0]) + abs(s[1] - first[1]))
+        return next((s for s in (first, *spots) if not any(
+            s[0] < a + c + edge and a < s[0] + wide + edge and s[1] < b + d + edge and b < s[1] + high + edge for a, b, c, d in held)), first)
+
     def stroke(self, e):
         id_, self.board.ink_seq, ink, width = e.data
         if self.trial is not None:

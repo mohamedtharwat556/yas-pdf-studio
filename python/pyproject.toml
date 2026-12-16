@@ -1,16 +1,16 @@
 [project]
 name = "yas-pdf-studio"
-version = "0.2.0"
+version = "0.6.0"  # and in src/version.py
 description = "YAS PDF Studio, written in Python"
 requires-python = ">=3.13"
 dependencies = ["flet==1.1.4", "pypdfium2==5.15.2", "pillow==13.0.0", "yas-board"]
 
 [tool.flet]
-# Its own id, so it installs beside the current app and never replaces it or its files.
+# Its own id: the first app, com.yaspdf.studio, and its files are never touched by this one.
 org = "com.yaspdf"
 bundle_id = "com.yaspdf.studio.python"
-product = "YAS PDF Python"
-artifact = "YAS-PDF-Python"
+product = "YAS PDF Studio"
+artifact = "YAS-PDF-Studio"
 company = "YAS"
 
 [tool.flet.splash]
