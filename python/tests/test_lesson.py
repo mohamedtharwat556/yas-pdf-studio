@@ -25,7 +25,7 @@ from lesson.shapes import angle, arc, recognise  # noqa: E402
 from lesson.sheets import BlankSheet, Lesson, QuestionBoard  # noqa: E402
 from lesson.things import Thing, Way  # noqa: E402
 
-FILES = ROOT.parent / "test-files"
+FILES = ROOT / "tests" / "files"
 RED = 0xFFFF0000
 
 

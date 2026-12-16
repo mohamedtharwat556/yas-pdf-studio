@@ -1,0 +1,5 @@
+# Never change line endings inside these, even where a file looks like text.
+*.pdf binary
+*.so binary
+*.traineddata binary
+*.ttf binary
