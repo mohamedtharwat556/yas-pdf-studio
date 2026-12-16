@@ -1,0 +1,17 @@
+[project]
+name = "yas-board"
+version = "0.2.0"
+description = "The writing surface of YAS PDF Studio: pen, eraser and zoom handled natively, beside the glass"
+requires-python = ">=3.12"
+dependencies = ["flet==1.1.4"]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+exclude = ["*.test", "*.test.*", "*.build", "*.build.*"]
+
+[tool.setuptools.package-data]
+"flutter.yas_board" = ["pubspec.yaml", "lib/**/*.dart", "android/build.gradle", "android/src/**/*"]

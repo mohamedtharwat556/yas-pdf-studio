@@ -1,0 +1,39 @@
+[project]
+name = "yas-pdf-studio"
+version = "0.2.0"
+description = "YAS PDF Studio, written in Python"
+requires-python = ">=3.13"
+dependencies = ["flet==1.1.4", "pypdfium2==5.15.2", "pillow==13.0.0", "yas-board"]
+
+[tool.flet]
+# Its own id, so it installs beside the current app and never replaces it or its files.
+org = "com.yaspdf"
+bundle_id = "com.yaspdf.studio.python"
+product = "YAS PDF Python"
+artifact = "YAS-PDF-Python"
+company = "YAS"
+
+[tool.flet.splash]
+color = "#e9eef5"
+dark_color = "#e9eef5"
+
+[tool.flet.boot_screen.flet]
+theme_mode = "light"
+bgcolor_light = "#e9eef5"
+spinner_color_light = "#0f4c81"
+spinner_size = 64
+text_color_light = "#0f4c81"
+prepare_message = "بنجهّز البرنامج… دي لأول مرة بس"
+startup_message = "بيفتح…"
+
+[tool.flet.dev_packages]
+yas-board = "board"  # the writing surface: a Flutter widget with its Python side
+
+[tool.flet.app]
+path = "src"
+
+[tool.flet.android]
+target_arch = ["arm64-v8a", "armeabi-v7a"]
+min_sdk_version = 24
+# Both parts read a version.json from beside their code, which cannot work from inside a zip.
+extract_packages = ["pypdfium2", "pypdfium2_raw"]

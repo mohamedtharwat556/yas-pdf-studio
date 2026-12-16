@@ -55,7 +55,6 @@ YAS PDF Studio and is protected by copyright law.
 Third-party components / المكوّنات الخارجية
 
 YAS PDF Studio bundles third-party software that is licensed separately under its own terms, which
-this licence does not change. See THIRD-PARTY-NOTICES.md for the notices that must ship with every
-distribution: PDF.js (Apache License 2.0), pdf-lib (MIT), tesseract.js and its language data (Apache
-License 2.0), React (MIT), Vite (MIT), Capacitor (MIT), Electron (MIT) and the Base-14 font data under
-public/pdfjs/standard_fonts.
+this licence does not change: Flet and its Python packages (Apache License 2.0 and others), Flutter
+(BSD 3-Clause), PDFium and pypdfium2 (Apache License 2.0 / BSD 3-Clause), Pillow (MIT-CMU), the Cairo font
+(SIL Open Font License) and the parts listed in python/THIRD-PARTY.md.

@@ -1,0 +1,23 @@
+name: yas_board
+description: The writing surface of YAS PDF Studio
+version: 0.2.0
+publish_to: none
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flet: 1.1.4
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.yaspdf.board
+        pluginClass: DevicePlugin
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

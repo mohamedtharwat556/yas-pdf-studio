@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+build/
+.dart_tool/
+pubspec.lock
+*.egg-info/
+src/short_secret.py
