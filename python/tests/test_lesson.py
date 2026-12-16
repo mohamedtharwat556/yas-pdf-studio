@@ -352,7 +352,7 @@ class LessonTest(unittest.TestCase):
         self.assertEqual(spans("لمبتدئ تما ًما، ويجمع", "تمامًا"), [(7, 14)])
 
     def test_words_kept_last_letter_first_are_put_right(self):
-        guide = PdfFile((ROOT.parent / "دليل المدرس - YAS PDF Studio.pdf").read_bytes())
+        guide = PdfFile((FILES / "guide-ar.pdf").read_bytes())
         self.assertIn("الشاشة الرئيسية", guide.text(1))
         (x, y, w, h), *_ = guide.find(1, "الشاشه الرئيسيه")
         self.assertTrue(w > 60 and 8 < h < 40, (x, y, w, h))
